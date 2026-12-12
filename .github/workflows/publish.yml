@@ -1,0 +1,40 @@
+name: Publish verified Android package
+on:
+  push:
+    tags: ['v[0-9]*']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'younfor/strawberry-town'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch locally signed build and verify release metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git clone --depth=1 --single-branch --branch downloads "https://github.com/$GITHUB_REPOSITORY.git" payload
+          cd payload
+          jq -e --arg tag "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" \
+            '("v"+.versionName)==$tag and .source==$commit and (.sha256|test("^[a-f0-9]{64}$"))' update.json
+          printf '%s  StrawberryTown.apk\n' "$(jq -r .sha256 update.json)" | sha256sum -c -
+          cert=39a2abada29e0c266faa5bf36f44eb548f86b23a140055b5e4af6adbb5abc94c
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs StrawberryTown.apk > certificate.txt
+          grep -Fx "Signer #1 certificate SHA-256 digest: $cert" certificate.txt
+          unzip -p StrawberryTown-Android.zip StrawberryTown.apk | cmp - StrawberryTown.apk
+      - name: Publish stable APK and ZIP links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd payload
+          echo '安卓用户请下载 StrawberryTown.apk，直接覆盖安装。请保留旧版和本机存档。若下载时文件名多出后缀，可改用 StrawberryTown-Android.zip。' > notes
+          echo >> notes
+          echo '新版可在「家长」里检查更新。游戏可离线使用。' >> notes
+          echo >> notes
+          printf 'SHA-256  %s\n' "$(jq -r .sha256 update.json)" >> notes
+          gh release create "$GITHUB_REF_NAME" StrawberryTown.apk StrawberryTown-Android.zip update.json \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "美女换装游戏 $GITHUB_REF_NAME" --notes-file notes

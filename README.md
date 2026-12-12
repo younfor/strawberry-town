@@ -4,6 +4,16 @@
 
 ![草莓小镇地图](shots/home.jpg)
 
+## 安装和更新
+
+[下载最新版 APK](https://github.com/younfor/strawberry-town/releases/latest/download/StrawberryTown.apk) · [下载 ZIP](https://github.com/younfor/strawberry-town/releases/latest/download/StrawberryTown-Android.zip) · [版本记录](https://github.com/younfor/strawberry-town/releases)
+
+如果手机里已有 1.0，先下载新 APK 并直接覆盖安装。请勿先卸载，以免丢失相册和游戏进度。如果接收工具给安装包额外加上了后缀，可以用 ZIP 解压后安装。
+
+从 1.1.0 开始，打开或回到应用时会在后台检查更新。成功检查后的 6 小时内不会自动重复请求。发现新版时，首页「家长」按钮显示红点。打开「家长」，点标题右侧的版本按钮，即可手动检查或下载。下载仅在确认后开始，最后由安卓系统提示安装。若网络不可用，仍可正常游戏。
+
+检查更新通过 HTTPS 读取 GitHub Releases 的 `update.json`，失败时尝试同一仓库的 `downloads` 分支。请求不携带相册、答题记录或选字。更新程序只接受与本机版本包名和签名相同、版本号更高且文件大小和 SHA-256 匹配的 APK。网页与 Android 的存档相互独立，换设备不会自动迁移进度。
+
 ## 在电脑上玩
 
 在仓库根目录运行以下命令。已用 Node.js 22 验证。网页构建只用到 Node.js 内置模块，图片和语音随仓库提供。
@@ -53,3 +63,10 @@ bash package.sh
 - 如需重新合成语音，在独立 Python 3.12 环境中执行 `python -m pip install -r requirements.txt`、`node edge.cjs` 和 `python edge.py`。这一步会联网向微软语音服务发送待朗读的文本，并更新 `edge/` 中的音频。游戏运行和常规构建均不需要这一步。中文使用晓晓，英语使用 Jenny。更新后请抽听多音字和单个英文字母。
 
 ![换装界面](shots/dress.jpg)
+
+## 维护者发布新版
+
+1. 同步修改 `android/AndroidManifest.xml` 的 versionName、`package.json` 和锁文件的版本号，递增 versionCode。测试后将源码提交并推送到 main。
+2. 用环境变量 `STRAWBERRY_KEY_DIR` 指定原签名目录。执行 `bash publish.sh` 可以只在本机打包并验证。签名文件和密码始终留在本机。
+3. 确认要公开发行时执行 `bash publish.sh --publish`。脚本核对签名证书、版本和远端提交，再推送独立的 downloads 分支和版本标签。该分支只放已签名 APK、ZIP 与更新元数据。
+4. GitHub Actions 会检查标签、提交、散列值、签名和 ZIP 内容，再创建正式 Release。确认下载链接可用后即可通知用户。日常推送 main 不会触发发布。

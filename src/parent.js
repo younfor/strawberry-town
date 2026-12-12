@@ -1,8 +1,23 @@
+// The Android shell only supplies display text. It owns all network and installer operations.
 let sel=[],pgroup=0
+function updateBadge(version, available){
+ const el=$('androidUpdates')
+ if(!el)return
+ el.textContent=available?'新版 '+available:'检查更新 · '+version
+ el.hidden=false
+ document.body.classList.toggle('hasUpdate',Boolean(available))
+}
+let deviceVersion='', deviceUpdate=''
+function androidVersion(version,available){
+ deviceVersion=version
+ deviceUpdate=available
+ document.body.classList.toggle('hasUpdate',Boolean(available))
+ updateBadge(version,available)
+}
 function parent(){
  stop()
  sel=P.focus.slice();pgroup=P.chosen
- modal(`<h2>家长选字</h2>
+ modal(`<div class="parent-title"><h2>家长选字</h2><a id="androidUpdates" href="strawberry://updates" hidden></a></div>
  <div class="stat">${chars.length} 个字 · 练过 ${Object.keys(P.scores).length} 个 · 待复习 ${P.repeat.length} 个</div>
  <div class="parentTools"><input id="entry" maxlength="160" autocomplete="off" placeholder="输入汉字，如 来米日月" aria-label="输入要练习的字">${btn('import','加入','tiny')}</div><div id="outcome"></div>
  <div id="selected"></div>
@@ -10,6 +25,7 @@ function parent(){
  <div id="bank"></div>
  <p>选中的字优先出现在闯关和学习屋。两次独立答对后，错字会移出待复习。点已选字可移除。</p>
  <div class="row">${btn('empty','清空选择','tiny')}${cta('saveSel','保存','check')}${cta('studySel','去练习','book','mint')}</div>`,'parents')
+ if(deviceVersion)updateBadge(deviceVersion,deviceUpdate)
  $('pgroup').onchange=e=>{pgroup=+e.target.value;selected()}
  $('entry').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)actions.import()}
  selected()

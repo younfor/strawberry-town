@@ -13,7 +13,7 @@ mkdir -p "$tmp/assets" "$tmp/classes" "$tmp/dex"
 cp game.html "$tmp/assets/index.html"
 "$bt/aapt2" compile --dir android/res -o "$tmp/compiled.zip"
 "$bt/aapt2" link -o "$tmp/unsigned.apk" -I "$sdk" --manifest android/AndroidManifest.xml -A "$tmp/assets" "$tmp/compiled.zip"
-javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$sdk" -d "$tmp/classes" android/src/Game.java
+javac -encoding UTF-8 --release 8 -classpath "$sdk" -d "$tmp/classes" android/src/*.java
 "$bt/d8" --min-api 26 --lib "$sdk" --output "$tmp/dex" "$tmp/classes/cn/strawberrytown/dressparty/"*.class
 (cd "$tmp/dex" && zip -q ../unsigned.apk classes.dex)
 "$bt/zipalign" -f 4 "$tmp/unsigned.apk" "$tmp/aligned.apk"

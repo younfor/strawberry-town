@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.webkit.*;
 public final class Game extends Activity {
     private WebView game;
+    private Updates updates;
     private static final String ENTRY="file:///android_asset/index.html";
     private void immersive(){
         getWindow().getDecorView().setSystemUiVisibility(
@@ -30,20 +31,28 @@ public final class Game extends Activity {
         s.setSupportZoom(false);
         s.setTextZoom(100);
         s.setMediaPlaybackRequiresUserGesture(false);
+        updates=new Updates(this,game);
         game.setWebViewClient(new WebViewClient(){
-           @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){return true;}
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request.isForMainFrame() && request.hasGesture() && ENTRY.equals(view.getUrl())
+                        && "strawberry://updates".equals(request.getUrl().toString())) updates.show();
+                return true;
+            }
+            @Override public void onPageFinished(WebView view, String url) {
+                if (ENTRY.equals(url)) updates.render();
+            }
         });
         setContentView(game);
         game.loadUrl(ENTRY);
     }
     @Override protected void onPause(){
         game.evaluateJavascript("if (typeof stop==='function') stop();",null);
-        game.onPause(); super.onPause();
+        updates.pause();game.onPause(); super.onPause();
     }
-    @Override protected void onResume(){super.onResume();game.onResume();immersive();}
+    @Override protected void onResume(){super.onResume();game.onResume();immersive();updates.resume();}
     @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)immersive();}
     @Override public void onBackPressed(){
         game.evaluateJavascript("(function(){if(!document.getElementById('stage'))return false;if(big.firstChild){if(big.querySelector('.closebtn')) actions.close();else home();return true}if(scene!=='home'){home();return true}return false})()",new ValueCallback<String>(){ public void onReceiveValue(String s){if(!"true".equals(s))moveTaskToBack(true);} });
     }
-    @Override protected void onDestroy(){game.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){updates.close();game.destroy();super.onDestroy();}
 }
