@@ -22,8 +22,9 @@ jobs:
           printf '%s  StrawberryTown.apk\n' "$(jq -r .sha256 update.json)" | sha256sum -c -
           cert=39a2abada29e0c266faa5bf36f44eb548f86b23a140055b5e4af6adbb5abc94c
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$apksigner" verify --print-certs StrawberryTown.apk > certificate.txt
-          grep -Fx "Signer #1 certificate SHA-256 digest: $cert" certificate.txt
+          "$apksigner" verify --print-certs-pem StrawberryTown.apk > certificate.txt
+          openssl x509 -in certificate.txt -outform DER -out certificate.der
+          printf '%s  certificate.der\n' "$cert" | sha256sum -c -
           unzip -p StrawberryTown-Android.zip StrawberryTown.apk | cmp - StrawberryTown.apk
       - name: Publish stable APK and ZIP links
         env:
