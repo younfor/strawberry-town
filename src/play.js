@@ -5,9 +5,9 @@ const chip=(an,fn,i,active,label='',xtra='')=>btn(fn+':'+i,im(an,'',label)+(acti
 function doll(look=P.look){
  let [b,h,t]=look
  let x=[299,790,1284,298,762,1263][h]-[12,534,1050,4,545,953][h],y=[439,438,438,892,891,891][h]-[48,70,70,510,513,504][h]
- let bx=[264,768,1273,264,768,1273][b]-[43,560,1058,45,540,1054][b]
- let hatY=[90,66,70,96,77,90][t]||0
- return `<div class="doll"><div class="figure">${im('b'+b,'body b'+b).replace('class=',`style="width:${[432,416,431,433,451,437][b]/6}%;left:${(300-bx)/6}%" class=`)}${im('h'+h,'face h'+h).replace('class=',`style="width:${[538,502,448,546,415,575][h]/6}%;left:${(300-x)/6}%;top:${(465-y)/9.2}%" class=`)}${t<0?'':im('t'+t,'hat t'+t).replace('class=',`style="top:${(hatY+[0,-18,-20,2,-13,7][h])/9.2}%;width:${[30,37,43,48,52,40][t]}%" class=`)}</div></div>`
+ let bx=b===6?186:[264,768,1273,264,768,1273][b]-[43,560,1058,45,540,1054][b]
+ let hatY=[90,66,70,96,77,90,100][t]||0
+ return `<div class="doll"><div class="figure">${im('b'+b,'body b'+b).replace('class=',`style="width:${[432,416,431,433,451,437,363][b]/6}%;left:${(300-bx)/6}%" class=`)}${im('h'+h,'face h'+h).replace('class=',`style="width:${[538,502,448,546,415,575][h]/6}%;left:${(300-x)/6}%;top:${(465-y)/9.2}%" class=`)}${t<0?'':im('t'+t,'hat t'+t).replace('class=',`style="top:${(hatY+[0,-18,-20,2,-13,7][h])/9.2}%;width:${[30,37,43,48,52,40,37][t]}%" class=`)}</div></div>`
 }
 let tab=0
 function dress(){
@@ -18,9 +18,13 @@ function dress(){
  updateDress()
 }
 function updateDress(){
- put($('model'),doll())
+ const winter=P.look[0]===6||P.look[2]===6
+ const flurry=winter?'<div class="flurry" aria-hidden="true">'+seq(19).map(i=>`<i style="left:${(i*37)%98}%;font-size:${16+(i*13)%21}px;animation-duration:${4+i%5}s;animation-delay:-${(i*7)%11*.7}s">❄</i>`).join('')+'</div>':''
+ put($('model'),flurry+doll())
+ stage.classList.toggle('iceLook',winter)
+ const preset=tab===1?'':btn('crystal',im('t6')+'<span>冰晶公主</span>','chip crystalSet','一键穿上冰晶公主套装')
  put($('closet'),`<nav>${['衣服','发型','头饰'].map((n,i)=>btn('tab:'+i,n,i===tab?'active':'')).join('')}</nav>
- <div class="options">${seq(6).map(i=>chip('bht'[tab]+i,'wear',i,P.look[tab]===i,labels[tab][i])).join('')}</div>
+ <div class="options ${tab===1?'':'wardWide'}">${preset}${seq(labels[tab].length).map(i=>chip('bht'[tab]+i,'wear',i,P.look[tab]===i,labels[tab][i])).join('')}</div>
  <div class="description">${P.look[tab]<0?'不戴头饰':labels[tab][P.look[tab]]}${tab===2?btn('clear','摘下来','tiny'):''}</div>`)
  save()
 }
@@ -28,7 +32,7 @@ function flashItem(n){
  if(!n)return
  n.animate([{transform:'scale(.92)'},{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:400})
 }
-Object.assign(actions,{tab:n=>{tab=n;updateDress();ding([690])},wear:i=>{P.look[tab]=i;updateDress();flashItem($('model').firstChild);ding([660,820,1050]);spoken='dressNext'},clear:()=>{P.look[2]=-1;updateDress()},random:()=>{P.look=seq(3).map(()=>choose(seq(6)));updateDress();stars(9);ding()},photo:()=>{savePic();speak('photo4');modal(`<h2>照片收好啦</h2><div class="print">${snapshot(P.pics[0])}</div>${cta('gate:0',P.open?'再玩一轮':'去找星星')}`,'photoPage')},gate:complete})
+Object.assign(actions,{crystal:()=>{P.look=[6,3,6];updateDress();flashItem($('model').lastChild);stars(24);ding([660,880,990,1320],.13)},tab:n=>{tab=n;updateDress();ding([690])},wear:i=>{P.look[tab]=i;updateDress();flashItem($('model').lastChild);ding([660,820,1050]);spoken='dressNext'},clear:()=>{P.look[2]=-1;updateDress()},random:()=>{P.look=labels.map(row=>choose(seq(row.length)));updateDress();stars(9);ding()},photo:()=>{savePic();speak('photo4');modal(`<h2>照片收好啦</h2><div class="print">${snapshot(P.pics[0])}</div>${cta('gate:0',P.open?'再玩一轮':'去找星星')}`,'photoPage')},gate:complete})
 let order,stock,basket
 function shop(){
  order=shuffle([choose([2,3]),choose([0,4,5]),choose([1,6,7,8,9,10]),choose([11,12,13])])

@@ -3,7 +3,7 @@
 [![构建和测试](https://github.com/younfor/strawberry-town/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/younfor/strawberry-town/actions/workflows/build.yml)
 [下载安卓版 APK](https://github.com/younfor/strawberry-town/releases/latest/download/StrawberryTown.apk) · [备用 ZIP](https://github.com/younfor/strawberry-town/releases/latest/download/StrawberryTown-Android.zip) · [更新记录](https://github.com/younfor/strawberry-town/releases)
 
-给 5 岁左右孩子玩的中英小游戏。帮小兔挑衣服、逛超市、做饭、烤蛋糕，最后做一杯冰淇淋。闯关时两道认字题和两道英语听力题交替出现，听懂后跟着说，不考拼写。
+给 5 岁左右孩子玩的中英小游戏。穿上冰晶公主套装，帮小兔逛超市、做饭、烤蛋糕，最后做一杯冰淇淋。闯关时两道认字题和两道英语听力题交替出现，听懂后跟着说，不考拼写。
 
 ![草莓小镇游戏首页](shots/home.jpg)
 

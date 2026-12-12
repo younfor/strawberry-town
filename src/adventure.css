@@ -347,3 +347,13 @@
 .tall .matchInfo h2{font-size:34px}
 .tall .matchInfo .row,.tall .matchInfo p{grid-column:1/-1}
 .tall .matchInfo .pill{height:calc(70px + var(--extra)*.065);min-width:173px}
+
+/* Winter dress-up */
+.options.wardWide{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:10px}
+.chip.crystalSet{flex-direction:column;gap:5px;background:linear-gradient(#fff,#d5f8ff 60%,#ddd8ff);border-color:#96deee;box-shadow:0 5px #879adf;color:#524981;font-size:20px}
+.chip.crystalSet img{width:95%;height:55%}
+.tall .chip.crystalSet{font-size:26px}
+.flurry{position:absolute;inset:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse closest-side,#efffffeb,#b4eaff91 80%,transparent);border-radius:50%}
+.flurry i{position:absolute;top:-7%;font-style:normal;color:white;text-shadow:0 0 5px #50c5ff,0 0 14px #48a9ef;animation:fallSnow 5s linear infinite}
+@keyframes fallSnow{0%{transform:translate(0,0);opacity:0}15%,75%{opacity:1}100%{transform:translate(34px,780px) rotate(230deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.flurry i{animation-play-state:paused}}

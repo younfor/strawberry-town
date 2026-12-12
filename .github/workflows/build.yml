@@ -30,7 +30,10 @@ jobs:
         run: |
           set -eu
           npm ci
-          sdkmanager 'platforms;android-36' 'build-tools;35.0.0' >/dev/null
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | sort -V | tail -1)
+            "$sdkmanager" 'platforms;android-36' 'build-tools;35.0.0' >/dev/null
+          fi
       - name: Package isolated Android preview and offline games
         run: |
           set -eu
