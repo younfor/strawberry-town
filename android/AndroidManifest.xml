@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.strawberrytown.dressparty" android:versionName="1.0" android:versionCode="1">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <application android:label="美女换装游戏" android:icon="@drawable/icon" android:roundIcon="@drawable/icon" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:supportsRtl="false">
+      <activity android:name=".Game" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|screenLayout|density|uiMode" android:screenOrientation="fullUser" android:resizeableActivity="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent-filter>
+      </activity>
+    </application>
+</manifest>

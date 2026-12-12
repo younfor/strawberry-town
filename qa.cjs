@@ -1,0 +1,60 @@
+const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('assert')
+;(async()=>{
+const b=await chromium.launch({channel:'chrome',headless:true})
+const shots='test-results'
+fs.mkdirSync(shots,{recursive:true})
+let errors=[]
+async function run(m){
+ const p=await b.newPage({viewport:m?{width:390,height:844}:{width:1200,height:800},isMobile:m,hasTouch:m})
+ p.setDefaultTimeout(4500)
+ p.on('pageerror',e=>{console.log(e);errors.push(e.message)})
+ await p.goto('file://'+process.cwd()+'/game.html')
+ const wait=t=>p.waitForTimeout(t),val=s=>p.evaluate(s=>eval(s),s),loc=a=>p.locator('[data-act="'+a+'"]').last(),click=async a=>{let l=loc(a);await l[m?'tap':'click']()}
+ const snap=async n=>{if(m)return;await wait(440);await p.screenshot({path:shots+'/'+n+'.jpg',quality:88})}
+ console.log(await val('[chars.length,words.length,abc.length,Object.keys(recordings).length,new Set(chars.map(c=>c[0])).size,Object.keys(voices).filter(k=>!recordings[k]),groups.length]'))
+ await snap('home');await click('enter:4');await click('close');await click('enter:0');await click('wear:2');await click('tab:1');await click('wear:3');await click('tab:2');await click('wear:0')
+ await snap('dress');await click('photo');await snap('photo');await click('gate:0')
+ async function solve(i){
+  for(let a=0;a<3;a++){
+   await p.waitForFunction(a=>Q.at===a&&!Q.right,a,{timeout:5500})
+   let [id,opts,k]=await val('[Q.id,Q.opts,Q.k]');console.log(i,a,k)
+   if(i===0&&a===0){await snap('quiz');await click('answer:'+opts.find(x=>x!==id))}
+   await click('answer:'+id)
+   if(!k.startsWith('z')){if(k.startsWith('w'))await click('phrase');if(i===1)await snap('english');await click('said')}
+  }
+  await p.waitForSelector('#overlay .reward')
+  assert.equal(await val('P.open'),i+1)
+  if(i===0)await snap('reward')
+  await click('enter:'+(i+1))
+ }
+ await solve(0);await snap('shop')
+ let order=await val('order.slice()')
+ await click('buy:'+await val('stock.find(i=>!order.includes(i))'))
+ if(!m){await loc('buy:'+order.shift()).dragTo(p.locator('#drop'));await wait(250)}
+ for(let f of order)await click('buy:'+f)
+ await wait(2100);await snap('bought');await click('gate:1');await solve(1)
+ await snap('cook')
+ for(let i of [1,6,7])await click('add:'+i)
+ await snap('stir')
+ for(let i=0;i<3;i++)await click('stir')
+ await click('serve');await snap('rice');await click('transform');await wait(400);await snap('come');await click('transform');await click('riceQuiz');await solve(2)
+ for(let i of [3,2,12,13])await click('add:'+i)
+ for(let i=0;i<3;i++)await click('stir')
+ await click('oven');await snap('oven');await click('cream:1');await click('toFruit')
+ for(let i of [4,14,4,15])await click('fruit:'+i)
+ await snap('cake');await click('finishCake');await solve(3)
+ await click('vessel:2');await click('iceNext')
+ for(let i of [0,3,1])await click('ball:'+i)
+ await snap('scoops');await click('iceNext');await click('sauce:1');await click('iceNext');await click('sugar');await click('icefruit:14');await snap('ice');await click('iceNext')
+ await snap('party');await click('blow');await click('saveParty');await snap('final');await click('album');await click('home');await click('parent')
+ await p.fill('#entry','来米来月');await click('import');await snap('parent');await click('saveSel')
+ await p.reload();assert.equal(await val('JSON.stringify([P.open,P.finished,P.pics.length,P.focus])'),'[4,true,2,[1,0,3]]')
+ await click('learn');await click('mode:w');await snap('englishCards');await click('listen:1')
+ await wait(500);assert(await val('!player.paused && player.currentTime>0'))
+ await click('mode:z');await click('practice:z');await click('home')
+ await click('rice');await click('riceQuiz')
+ console.log('Done',m)
+}
+await run(false);await run(true);assert.equal(errors.length,0)
+await b.close()
+})().catch(e=>{console.log(e);process.exit(1)})

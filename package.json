@@ -1,0 +1,16 @@
+{
+  "private": true,
+  "dependencies": {
+    "pinyin-pro": "3.26.0",
+    "playwright-core": "1.55.0",
+    "sharp": "0.33.5"
+  },
+  "name": "strawberry-town",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.cjs",
+    "guide": "node src/guide.cjs",
+    "android": "bash package.sh",
+    "test": "node build.cjs && node qa.cjs"
+  }
+}
