@@ -1,0 +1,71 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare SDK and dependencies
+        run: |
+          set -eu
+          npm ci
+          sdkmanager 'platforms;android-36' 'build-tools;35.0.0' >/dev/null
+      - name: Package isolated Android preview and offline games
+        run: |
+          set -eu
+          bash package.sh --preview
+          node trial.cjs
+          node src/guide.cjs
+          cp game.html guide.html dist/
+          mv dist/StrawberryTown.apk dist/StrawberryTown-preview.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Preview-${{ github.run_number }}
+          retention-days: 10
+          path: |
+            dist/StrawberryTown-preview.apk
+            dist/*.html
+          if-no-files-found: error
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Play through bilingual levels and test progress
+        run: |
+          set -eu
+          npm ci
+          npm test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: Gameplay-screens
+          path: test-results/*.jpg
+          retention-days: 5

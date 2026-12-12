@@ -1,5 +1,5 @@
 const fs=require('fs')
-let {v,chars,words}=Function(['data','bank','extension'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')+';return {v:voices,chars,words}')()
+let {v,chars,words}=Function(['data','bank','extension','lines'].map(n=>fs.readFileSync('src/'+n+'.js','utf8')).join('\n')+';return {v:voices,chars,words}')()
 chars.forEach(([c,pic,s,w],i)=>{
   const special='少谁了的子头乐还行着发数觉背切种长地为教得更兴漂降转答藏只重什卜们应传场处载啦呢吗啊呀吧哪会喝圈都好结解散给空个能和干没参难'
   v['z'+i]=special.includes(c)?'找一找，'+w+'，'+(w.startsWith(c)?'第一':'最后一')+'个字。':w+'的'+c+'。'

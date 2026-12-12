@@ -6,7 +6,7 @@ fs.mkdirSync(shots,{recursive:true})
 let errors=[]
 async function run(m,honor=false){
  const p=await b.newPage({viewport:honor?{width:1264,height:2736}:m?{width:390,height:844}:{width:1200,height:800},isMobile:m,hasTouch:m})
- p.setDefaultTimeout(4500)
+ p.setDefaultTimeout(7200)
  p.on('pageerror',e=>{console.log(e);errors.push(e.message)})
  await p.goto('file://'+process.cwd()+'/game.html')
  if(honor)await p.evaluate(()=>screenInsets(128,0,0,0))
@@ -21,10 +21,10 @@ async function run(m,honor=false){
  await snap('home');await click('enter:4');await click('close');await click('enter:0');await click('wear:2');await click('tab:1');await click('wear:3');await click('tab:2');await click('wear:0')
  await snap('dress');await click('photo');await snap('photo');await click('gate:0')
  async function solve(i){
-  for(let a=0;a<3;a++){
+  for(let a=0;a<4;a++){
    await p.waitForFunction(a=>Q.at===a&&!Q.right,a,{timeout:5500})
    let [id,opts,k]=await val('[Q.id,Q.opts,Q.k]');console.log(i,a,k)
-   if(i===0&&a===0){await snap('quiz');await click('answer:'+opts.find(x=>x!==id))}
+   if(i===0&&a===0){await snap('quiz');await click('answer:'+opts.find(x=>x!==id));await snap('compare');await click('retryPair:'+id+':'+opts.find(x=>x!==id))}
    await click('answer:'+id)
    if(!k.startsWith('z')){if(k.startsWith('w'))await click('phrase');if(i===1)await snap('english');await click('said')}
   }
@@ -41,24 +41,37 @@ async function run(m,honor=false){
  await wait(2100);await snap('bought');await click('gate:1');await solve(1)
  await snap('cook')
  for(let i of [1,6,7])await click('add:'+i)
+ await snap('wash')
+ for(let i of [1,6,7])await click('rinse:'+i)
+ await click('heatSoup')
+ await p.waitForSelector('[data-act="stir"]')
  await snap('stir')
  for(let i=0;i<3;i++)await click('stir')
- await click('serve');await snap('rice');await click('transform');await wait(400);await snap('come');await click('transform');await click('riceQuiz');await solve(2)
+ await click('serve');await snap('soup');await click('goRice');await snap('rice');await click('transform');await wait(400);await snap('come');await click('transform');await click('riceQuiz');await solve(2)
  for(let i of [3,2,12,13])await click('add:'+i)
  for(let i=0;i<3;i++)await click('stir')
  await click('oven');await snap('oven');await click('cream:1');await click('toFruit')
  for(let i of [4,14,4,15])await click('fruit:'+i)
  await snap('cake');await click('finishCake');await solve(3)
+ await snap('measure')
+ for(let i of [0,1,0,2])await click('measure:'+i)
+ await click('mixNext');await click('warmBase')
+ for(let i=0;i<3;i++)await click('swirl')
+ await click('warmWrong');await click('mixNext');await snap('cold');await click('chill')
+ await click('flavour:0');await snap('machine')
+ for(let i=0;i<3;i++)await click('swirl')
+ await click('mixNext');await click('harden')
  await click('vessel:2');await click('iceNext')
- for(let i of [0,3,1])await click('ball:'+i)
- await snap('scoops');await click('iceNext');await click('sauce:1');await click('iceNext');await click('sugar');await click('icefruit:14');await snap('ice');await click('iceNext')
+ for(let i of [3,1])await click('ball:'+i)
+ await snap('scoops');await click('iceNext');await click('sauce:1');await click('iceNext');await click('sugar');await click('icefruit:14');await click('askBuy:0');await click('buyGood:0')
+ assert.equal(await val('ice.extra'),0);await snap('ice');await click('iceNext');await click('iceParty')
  await snap('party');await click('blow');await click('saveParty');await snap('final');await click('album');await click('home');await click('parent')
  await p.fill('#entry','来米来月');await click('import');await snap('parent');await click('saveSel')
  await p.reload();if(honor)await p.evaluate(()=>screenInsets(128,0,0,0));assert.equal(await val('JSON.stringify([P.open,P.finished,P.pics.length,P.focus])'),'[4,true,2,[1,0,3]]')
  await click('learn');await click('mode:w');await snap('englishCards');await click('listen:1')
  await wait(500);assert(await val('!player.paused && player.currentTime>0'))
  await click('mode:z');await click('practice:z');await click('home')
- await click('rice');await click('riceQuiz')
+ await click('pairs');await click('rice');await click('riceQuiz')
  console.log('Done',p.viewportSize())
  await p.close()
 }

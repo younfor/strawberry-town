@@ -52,13 +52,21 @@ public final class Game extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         updates=new Updates(this,game);
         game.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (Content.URL.equals(request.getUrl().toString())) return updates.script();
+                if (ENTRY.equals(request.getUrl().toString())) return null;
+                return new WebResourceResponse("text/plain","UTF-8",403,"Offline",null,null);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (request.isForMainFrame() && request.hasGesture() && ENTRY.equals(view.getUrl())
-                        && "strawberry://updates".equals(request.getUrl().toString())) updates.show();
+                if (request.isForMainFrame() && ENTRY.equals(view.getUrl())) {
+                    String target=request.getUrl().toString();
+                    if (request.hasGesture() && "strawberry://updates".equals(target)) updates.show();
+                    else if ("strawberry://activate".equals(target)) updates.activate();
+                }
                 return true;
             }
             @Override public void onPageFinished(WebView view, String url) {
-                if (ENTRY.equals(url)) { sendCutout(view.getRootWindowInsets()); updates.render(); }
+                if (ENTRY.equals(url)) { sendCutout(view.getRootWindowInsets()); updates.loaded(); }
             }
         });
         setContentView(game);

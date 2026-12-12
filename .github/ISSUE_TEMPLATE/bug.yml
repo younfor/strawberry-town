@@ -1,0 +1,23 @@
+name: 反馈游戏问题
+description: 反馈无法安装、画面遮挡、发音或题目错误
+title: "[反馈] "
+body:
+  - type: markdown
+    attributes:
+      value: "这里会公开显示。请勿填写孩子的姓名、照片、声音、完整学习记录或联系方式。"
+  - type: input
+    id: version
+    attributes:
+      label: 游戏版本、设备型号和系统版本
+      placeholder: 例如 1.2.0，荣耀 400 Pro，安卓 15
+  - type: textarea
+    id: steps
+    attributes:
+      label: 在哪一关，点了什么，遇到了什么？
+      description: 如果是读音问题，请写出具体的字或单词。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望的表现

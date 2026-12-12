@@ -34,8 +34,10 @@ jobs:
           cd payload
           echo '安卓用户请下载 StrawberryTown.apk，直接覆盖安装。请保留旧版和本机存档。若下载时文件名多出后缀，可改用 StrawberryTown-Android.zip。' > notes
           echo >> notes
-          echo '新版可在「家长」里检查更新。游戏可离线使用。' >> notes
+          echo '连接不计流量的 Wi-Fi 后，兼容的关卡、语音和题库可自动更新，回到小镇生效。安卓程序升级仍需家长确认。' >> notes
+          echo >> notes
+          echo '游戏可离线使用。源码公开，严格禁止商用。使用范围见仓库中的 LICENSE。' >> notes
           echo >> notes
           printf 'SHA-256  %s\n' "$(jq -r .sha256 update.json)" >> notes
           gh release create "$GITHUB_REF_NAME" StrawberryTown.apk StrawberryTown-Android.zip update.json \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "美女换装游戏 $GITHUB_REF_NAME" --notes-file notes
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "儿童中英游戏 $GITHUB_REF_NAME" --notes-file notes

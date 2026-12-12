@@ -31,7 +31,7 @@ function fit(){
  root.style.transform=`translate(-50%,-50%) scale(${scale})`
 }
 addEventListener('resize',fit);fit()
-let P={open:0,finished:false,pics:[],look:[0,0,0],sound:true,focus:[],scores:{},count:0,seqs:{},repeat:[],chosen:0}
+let P={seen:{},points:0,unlocked:[],badges:[],confused:{},open:0,finished:false,pics:[],look:[0,0,0],sound:true,focus:[],scores:{},count:0,seqs:{},repeat:[],chosen:0}
 const key='strawberry-v3'
 try{P={...P,...JSON.parse(localStorage.getItem(key)||'{}')}}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(P))}catch{note('当前设备只能临时保存')}}
@@ -82,6 +82,7 @@ function ding(tones=[610,840],speed=.09){
  }catch{}
 }
 function stars(n=25){
+ if(n>=35)starBurst()
  let zone=$('bits')
  for(let i=0;i<n;i++){
  let item=document.createElement('i')
@@ -91,10 +92,11 @@ function stars(n=25){
 }
 let noticeTimer
 function note(s){$('note').textContent=s;$('note').className='show';clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('note').className='',2150)}
-let scene='home',serial=0
+let scene='home',serial=0,disposeScene=null
 function later(fn,ms){const r=serial;setTimeout(()=>{if(r===serial)fn()},ms)}
 function page(name,bg,html,title='',speech=''){
- serial++;stop();spoken=speech;big.replaceChildren();scene=name;$('note').className=''
+ if(disposeScene){disposeScene();disposeScene=null}
+ serial++;$('bits').replaceChildren();stop();spoken=speech;big.replaceChildren();scene=name;$('note').className=''
  stage.className=name;stage.style.backgroundImage=bg?'url('+images[bg]+')':'none'
  put(stage,'<div class="board">'+(title?`<header>${circle('home','home','回到小镇')}<h1>${title}</h1><div class="tools">${circle('hear','sound','听一听','hear')}${audioBtn()}</div></header>`:'')+html+'</div>')
  if(speech)speak(speech)
@@ -102,18 +104,22 @@ function page(name,bg,html,title='',speech=''){
 function audioBtn(){return circle('sound',P.sound?'sound':'mute',P.sound?'关闭声音':'打开声音','toggle')}
 function modal(s,cl='',close=true){put(big,`<section class="popup ${cl}" role="dialog">${close?circle('close','close','关闭','closebtn'):''}${s}</section>`)}
 function home(){
+ returnKitchen=''
+ if(updateReady)setTimeout(applyOnHome,220)
  let names=['甜心衣橱','水果超市','小兔厨房','蛋糕工坊','冰淇淋车']
  page('home','',`<div class="sky"></div>
  <div class="village">${im('map','town')}${names.map((name,i)=>btn('enter:'+i,`${i===4?im("i0","cart"):""}<span class="sign">${i>P.open?ic('lock'):i<P.open||P.finished?ic('star'):'<b>'+ (i+1)+'</b>'}${name}${i===P.open&&!P.finished?ic('play'):''}</span>`,'house house'+i+(i>P.open?' locked':i===P.open&&!P.finished?' current':''),name+(i>P.open?'，待解锁':''))).join('')}${btn('hear','','bunnyHint','听小兔说话')}</div>
- <div class="logo">${im('logo','','美女换装游戏')}</div>
+ <div class="logo">${im('mark','','儿童中英游戏')}</div>
  <div class="homeLeft">${btn('parent',ic('parent')+'家长','pill','家长模式')}${btn('album',ic('camera')+'相册','pill')}</div>
- <div class="homeRight">${btn('learn',ic('book')+'学习屋','pill')}${audioBtn()}</div>
- ${btn('rice','<span class="ricePair">'+im('r1','riceFriend')+im('r3','riceBowl')+'</span><span class="riceLabel">来和米</span>','magicLink pill')}
+ <div class="homeRight">${btn('learn',ic('book')+'学习屋','pill')}${btn('island',im('d12')+'探索岛','pill visit')}</div>
+ ${btn('market',ic('star')+P.points,'pill balance','星星小铺，现有'+P.points+'颗星')}${audioBtn()}
+ ${btn('pairs','<span class="ricePair">'+im('r1','riceFriend')+im('r3','riceBowl')+'</span><span class="riceLabel">辨字屋</span>','magicLink pill')}
+ <div class="quickGames">${btn('english','<b>Aa</b>英语听说','engDoor')}${btn('match',im('fruit1')+'水果消消乐','matchDoor')}</div>
  <div class="glints">${seq(10).map((i)=>`<i style="left:${[7,49,38,87,91,5,25,72,56,12][i]}%;top:${[43,35,57,22,88,73,9,65,73,26][i]}%;animation-delay:${i*.39}s"></i>`).join('')}</div>`)
  spoken=P.finished?'done':['hello','shop','cook','cake','cone'][P.open]
 }
 function enter(i){
- if(i>P.open){speak('lock');modal(`${im('r0','prize')}<h2>先去${chapters[P.open]}吧</h2><p>玩完这一关，找齐 3 颗星星就能开门。</p>${cta('enter:'+P.open,'去'+chapters[P.open])}`);return}
+ if(i>P.open){speak('lock4');modal(`${im('r0','prize')}<h2>先去${chapters[P.open]}吧</h2><p>玩完这一关，找齐 4 颗星星就能开门。</p>${cta('enter:'+P.open,'去'+chapters[P.open])}`);return}
  ;[dress,shop,cook,bakery,iceShop][i]()
 }
 function savePic(cake=null){
@@ -176,3 +182,37 @@ function endDrag(e){
 }
 addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag)
 
+
+// One short-lived canvas per celebration. Only the game content receives touches.
+function starBurst(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const canvas=document.createElement('canvas'),b=$('bits'),ctx=canvas.getContext('2d')
+ canvas.width=b.clientWidth;canvas.height=b.clientHeight
+ canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%'
+ b.append(canvas)
+ const start=performance.now(),run=serial,colors=['#ffd028','#fffdec','#ff8b9d','#78efd8','#ffbc4a','#c7aeff']
+ const points=seq(72).map(i=>{
+  const j=i%3,a=(i-j)/3/24*Math.PI*2,v=105+Math.random()*190
+  return {x:[.2,.79,.5][j]*canvas.width,y:[.43,.33,.22][j]*canvas.height,dx:Math.cos(a)*v,dy:Math.sin(a)*v-140,wait:j*.23,c:choose(colors),r:5+Math.random()*9}
+ })
+ const render=now=>{
+  let t=(now-start)/1000
+  if(t>2.1||serial!==run||document.hidden){canvas.remove();return}
+  ctx.clearRect(0,0,canvas.width,canvas.height)
+  for(const p of points){
+   const dt=t-p.wait
+   if(dt<0||dt>1.5)continue
+   const x=p.x+p.dx*dt,y=p.y+dt*(p.dy+dt*145)
+   ctx.globalAlpha=1-dt/1.5;ctx.strokeStyle=p.c;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y)
+   ctx.lineTo(x-.11*p.dx,y-.11*(p.dy+290*dt));ctx.stroke()
+   ctx.fillStyle=p.c;ctx.beginPath()
+   for(let i=0;i<10;i++){
+    const a=i*.62832+5*dt,r=p.r*(i%2?.48:1)
+    ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)
+   }
+   ctx.fill()
+  }
+  requestAnimationFrame(render)
+ }
+ requestAnimationFrame(render)
+}

@@ -28,7 +28,7 @@ function flashItem(n){
  if(!n)return
  n.animate([{transform:'scale(.92)'},{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:400})
 }
-Object.assign(actions,{tab:n=>{tab=n;updateDress();ding([690])},wear:i=>{P.look[tab]=i;updateDress();flashItem($('model').firstChild);ding([660,820,1050]);spoken='dressNext'},clear:()=>{P.look[2]=-1;updateDress()},random:()=>{P.look=seq(3).map(()=>choose(seq(6)));updateDress();stars(9);ding()},photo:()=>{savePic();speak('albumEnd');modal(`<h2>照片收好啦</h2><div class="print">${snapshot(P.pics[0])}</div>${cta('gate:0',P.open?'再玩一轮':'去找星星')}`,'photoPage')},gate:complete})
+Object.assign(actions,{tab:n=>{tab=n;updateDress();ding([690])},wear:i=>{P.look[tab]=i;updateDress();flashItem($('model').firstChild);ding([660,820,1050]);spoken='dressNext'},clear:()=>{P.look[2]=-1;updateDress()},random:()=>{P.look=seq(3).map(()=>choose(seq(6)));updateDress();stars(9);ding()},photo:()=>{savePic();speak('photo4');modal(`<h2>照片收好啦</h2><div class="print">${snapshot(P.pics[0])}</div>${cta('gate:0',P.open?'再玩一轮':'去找星星')}`,'photoPage')},gate:complete})
 let order,stock,basket
 function shop(){
  order=shuffle([choose([2,3]),choose([0,4,5]),choose([1,6,7,8,9,10]),choose([11,12,13])])
@@ -53,7 +53,10 @@ function bakery(){prep(true)}
 function prep(b){
  isCake=b;items=[];stirs=0;phase='add'
  creation={flavor:0,fruit:[]}
- page('prepare','bg'+(b?3:2),`<section class="counter" id="counter"></section>${im('r5','chef')}<div id="tray"></div>`,chapters[b?3:2],b?'cake':'cook')
+ drawKitchen(b)
+}
+function drawKitchen(b){
+ page('prepare','bg'+(b?3:2),`<section class="counter" id="counter"></section>${im('r5','chef')}<div id="tray"></div>`,chapters[b?3:2],b?'cake':phase==='stir'?'mix':'pickVeg')
  drawPrep()
 }
 const centers=[[.31,.26],[.66,.26],[.5,.31],[.51,.2]]
@@ -61,8 +64,8 @@ const toolSvg=b=>`<svg viewBox="0 0 80 240" class="spoon" stroke-linejoin="round
 function drawPrep(){
  let b=isCake,total=b?4:3,opts=b?[3,2,12,13]:[1,6,7,8,9,10]
  let food=items.map((v,i)=>`<span class="inPot" style="left:${centers[i][0]*100}%;top:${centers[i][1]*100-(b?0:2)}%">${im('f'+v)}</span>`).join('')
- put($('counter'),`<div id="drop" class="pot ${b?'mix':''} ${phase}" ${phase==='stir'?'data-drag="stir" data-act="stir"':''}>${im('k'+(b?1:0),'potArt')}<div class="surface">${food}${phase==='ready'&&!b?'<i></i><i></i><i></i>':''}</div>${phase==='stir'?toolSvg(b):''}</div>`)
- let t=phase==='add'?`<div class="ingredients panel"><h2>${b?'放入四种材料':'选三种蔬菜'} ${meter(items.length,total)}</h2><div>${opts.map(i=>chip('f'+i,'add',i,items.includes(i),foods[i],items.includes(i)?'':`data-drag="add:${i}"`)).join('')}</div></div>`:phase==='stir'?`<div class="mixAction">${hint(meter(stirs,3))}${cta('stir','搅一搅','')} </div>`:`<div class="mixAction">${hint(b?'面糊搅好啦':'彩虹蔬菜汤')}${b?cta('oven','送进烤箱'):cta('serve','开饭啦')}</div>`
+ put($('counter'),`<div id="drop" class="pot ${b?'mix':''} ${phase}" ${phase==='stir'?'data-drag="stir" data-act="stir"':''}>${im(b?'k1':phase==='add'?'k0':'wash2','potArt')}<div class="surface">${food}${phase==='ready'&&!b?'<i></i><i></i><i></i>':''}</div>${phase==='stir'?toolSvg(b):''}</div>`)
+ let t=phase==='add'?`<div class="ingredients panel"><h2>${b?'放入四种材料':'选三种蔬菜'} ${meter(items.length,total)}</h2><div>${opts.map(i=>chip('f'+i,'add',i,items.includes(i),foods[i],items.includes(i)?'':`data-drag="add:${i}"`)).join('')}</div></div>`:phase==='stir'?`<div class="mixAction">${hint(meter(stirs,3))}${cta('stir','搅一搅','')} </div>`:`<div class="mixAction">${hint(b?'面糊搅好啦':'彩虹蔬菜汤')}${b?cta('oven','送进烤箱'):cta('serve','请大人盛汤')}</div>`
  put($('tray'),t)
 }
 function addItem(i){
@@ -70,17 +73,18 @@ function addItem(i){
  let pos=items.indexOf(i)
  if(pos<0){items.push(i);ding([625,920]);speak('f'+i)}
  else{items.splice(pos,1);ding([550])}
+ if(items.length===3&&!isCake){rinseStart();return}
  if(items.length===(isCake?4:3)){phase='stir';spoken=isCake?'batter':'mix';speak('f'+i,spoken)}
  drawPrep()
 }
 function stir(){
  if(scene!=='prepare'||phase!=='stir')return
  stirs++;ding([360+stirs*95,450+stirs*90])
- if(stirs>=3){phase='ready';say(isCake?'bake':'soup');stars(15);drawPrep();return}
+ if(stirs>=3){phase='ready';say(isCake?'bake':'serveVeg');stars(15);drawPrep();return}
  $('tray').querySelector('.hint').innerHTML=meter(stirs,3)
  $('drop').querySelector('.surface').animate([{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:540})
 }
-Object.assign(actions,{add:addItem,stir,serve:()=>rice(true),oven:()=>{
+Object.assign(actions,{add:addItem,stir,serve:serveSoup,oven:()=>{
  phase='oven';put($('counter'),im('k2','oven'));put($('tray'),hint('蛋糕在慢慢长高哦'));stop();ding([415,523,659],.3)
  later(()=>{ding([1100]);speak('baking');cakePage()},1750)
 }})

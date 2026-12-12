@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.webkit.WebView;
+import android.webkit.WebResourceResponse;
 import java.io.*;
 import java.net.*;
 import java.security.MessageDigest;
@@ -22,7 +23,7 @@ import java.util.concurrent.Executors;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 
-/** Background checks are silent. Only a parent action can start a verified download. */
+/** Compatible signed game content refreshes on unmetered Wi-Fi. Native installs always need a parent. */
 final class Updates {
     static final String ROOT = "https://github.com/younfor/strawberry-town/releases/";
     static final String BACKUP = "https://raw.githubusercontent.com/younfor/strawberry-town/downloads/";
@@ -33,9 +34,16 @@ final class Updates {
     private final PackageInfo installed;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private volatile boolean closed;
-    private boolean checking, interactive, returning, downloading, inFront;
+    private volatile boolean interactive;
+    private boolean checking, returning, downloading, inFront;
     private long lastTry;
     private Release available;
+    private volatile Release active;
+    private final Content content;
+    private boolean ready, reloading;
+    private long lastAuto;
+    private long currentCode(){return active==null?version(installed):active.code;}
+    private String currentName(){return active==null?installed.versionName:active.name;}
     private ProgressDialog progress;
 
     static final class Release {
@@ -66,6 +74,7 @@ final class Updates {
     Updates(Activity owner, WebView view) {
         activity = owner;
         web = view;
+        content = new Content(owner);
         prefs = owner.getSharedPreferences("release", 0);
         try {
             installed = owner.getPackageManager().getPackageInfo(owner.getPackageName(), flags());
@@ -77,10 +86,70 @@ final class Updates {
         if (available == null) new File(owner.getCacheDir(), UpdateFile.NAME).delete();
     }
 
+    // Runs off the UI thread for the only allowed script URL. Revalidate before
+    // reading, including on offline launches. The installed game is the fallback.
+    WebResourceResponse script() {
+        InputStream source=null;
+        active=null;
+        if(content.archive.exists()) {
+            try {
+                Release r=new Release(prefs.getString("content",""));
+                if (r.code>version(installed) && valid(content.archive,r) && content.compatible(content.archive)) {
+                    source=content.open();
+                    active=r;
+                }
+            } catch(Exception ignored) { }
+            if(source==null) discard();
+        }
+        if(source==null) {
+            try { source=activity.getAssets().open(Content.SCRIPT); }
+            catch(IOException e) { return new WebResourceResponse("text/plain","UTF-8",404,"Missing",null,null); }
+        }
+        WebResourceResponse response=new WebResourceResponse("application/javascript","UTF-8",source);
+        response.setResponseHeaders(java.util.Collections.singletonMap("Cache-Control","no-store"));
+        return response;
+    }
+    private void discard(){
+        content.archive.delete();
+        prefs.edit().remove("content").apply();
+        active=null;
+    }
+    void loaded() {
+        web.evaluateJavascript("typeof androidVersion==='function' && !!document.querySelector('#stage .board')", ok -> {
+            if(closed)return;
+            if (!"true".equals(ok) && active!=null) {
+                prefs.edit().putLong("failed",active.code).apply();
+                discard();
+                web.reload();
+                return;
+            }
+            boolean changed=reloading;
+            ready=false;reloading=false;
+            if (available!=null && available.code<=currentCode()) available=null;
+            render();
+            if(changed && active!=null)web.evaluateJavascript("note('游戏已自动更新到 "+active.name+"')",null);
+            pageLoaded=true;
+            if(inFront)refresh();
+        });
+    }
+    void activate() {
+        if(!ready || closed || reloading || !inFront)return;
+        reloading=true;
+        web.reload();
+    }
+    private boolean preview() {return activity.getPackageName().endsWith(".preview");}
     void render() {
-        if (!closed) web.evaluateJavascript("if(typeof androidVersion==='function')androidVersion(" +
-            JSONObject.quote(installed.versionName) + "," +
-            JSONObject.quote(available == null ? "" : available.name) + ")", null);
+        if (!closed && !preview()) web.evaluateJavascript("if(typeof androidVersion==='function')androidVersion(" +
+            JSONObject.quote(currentName()) + "," +
+            JSONObject.quote(available == null ? "" : available.name) + ","+ready+")", null);
+    }
+    private void autoDownload() {
+        if(closed || checking || downloading || ready || !inFront || available==null ||
+            available.code<=currentCode() || System.currentTimeMillis()-lastAuto<60000 ||
+            prefs.getLong("failed",0)==available.code || prefs.getLong("native",0)==available.code ||
+            !content.wifi())return;
+        lastAuto=System.currentTimeMillis();
+        download(available,false);
     }
     void pause() { inFront=false; }
     void resume() {
@@ -91,12 +160,22 @@ final class Updates {
             else message("暂未安装","进度已保留。可以稍后在家长页重新打开更新。");
             return;
         }
+        if(ready){render();return;}
+        if (!pageLoaded) return;
+        refresh();
+    }
+    private boolean pageLoaded;
+    private void refresh(){
+        if(preview())return;
         long now = System.currentTimeMillis();
         long last = prefs.getLong("checked",0);
         if ((now < last || now - last > 6*3600000L) && now - lastTry > 60000L) check(false);
+        else autoDownload();
     }
     void show() {
-        if (downloading || closed) return;
+        if (closed || preview()) return;
+        if (ready){message("内容已准备好","关掉家长中心，回到小镇就会自动更新。");return;}
+        if (downloading){message("正在更新游戏","可以继续玩。内容准备好后，回到小镇会自动更新。");return;}
         if (available != null) offer(available);
         else check(true);
     }
@@ -106,10 +185,10 @@ final class Updates {
     }
     private void offer(final Release release) {
         String text = String.format(Locale.CHINA,
-            "当前版本 %s，新版本 %s（%.1f MB）。\n\n仅从游戏的 GitHub 仓库下载。覆盖安装会保留本机进度和相册。请家长确认。",
-            installed.versionName,release.name,release.bytes/1048576.0);
+            "当前版本 %s，新版本 %s（%.1f MB）。\n\n下载后自动校验。游戏内容回到首页即可更新。如需升级安卓程序，会请家长确认安装。",
+            currentName(),release.name,release.bytes/1048576.0);
         new AlertDialog.Builder(activity).setTitle("有新版本").setMessage(text)
-            .setNegativeButton("稍后",null).setPositiveButton("下载更新",(dialog,which) -> download(release)).show();
+            .setNegativeButton("稍后",null).setPositiveButton("下载更新",(dialog,which) -> download(release,true)).show();
     }
     private void startProgress(String label, boolean bar) {
         progress = new ProgressDialog(activity);
@@ -146,15 +225,15 @@ final class Updates {
                 checking=false;
                 if (r != null) {
                     prefs.edit().putString("manifest",r.json).putLong("checked",System.currentTimeMillis()).apply();
-                    available = r.code > version(installed) ? r : null;
+                    available = r.code > currentCode() ? r : null;
                     render();
                 }
                 if (interactive) {
                     hideProgress();interactive=false;
                     if (r==null) message("暂时连不上更新服务","可以继续离线玩，稍后再试。");
                     else if (available!=null) offer(available);
-                    else message("已经是最新版","当前版本 "+installed.versionName+"。");
-                }
+                    else message("已经是最新版","当前游戏 "+currentName()+"。连接不计流量的 Wi-Fi 后，新内容会自动下载，回到小镇时生效。");
+                } else autoDownload();
             });
         });
     }
@@ -188,6 +267,8 @@ final class Updates {
                     while((len=in.read(buf))!=-1) {
                         total+=len;
                         if(closed || total>limit)throw new IOException("Closed or too large");
+                        if(bar && !interactive && (total>>20)!=((total-len)>>20) && !content.wifi())
+                            throw new IOException("Waiting for Wi-Fi");
                         out.write(buf,0,len);
                         final int pct=(int)(total*100/limit);
                         if(bar && pct!=reported) {
@@ -218,10 +299,10 @@ final class Updates {
             && signers(installed)!=null && signers(installed).length>0
             && Arrays.equals(signers(installed),signers(info));
     }
-    private void download(Release r) {
+    private void download(Release r,boolean manual) {
         if (closed || downloading) return;
-        downloading=true;interactive=true;
-        startProgress("正在下载并校验 "+r.name,true);
+        downloading=true;interactive=manual;
+        if(manual)startProgress("正在下载并校验 "+r.name,true);
         worker.execute(() -> {
             File apk=new File(activity.getCacheDir(),UpdateFile.NAME);
             File tmp=new File(activity.getCacheDir(),"incoming.apk");
@@ -230,6 +311,7 @@ final class Updates {
                 if (valid(apk,r)) ok=true;
                 else for(String base:new String[]{ROOT+"download/v"+r.name+"/",BACKUP}) {
                     try {
+                        if(!manual&&!content.wifi())break;
                         try(OutputStream out=new FileOutputStream(tmp)) {
                             transfer(base+"StrawberryTown.apk",out,r.bytes,true);
                         }
@@ -239,11 +321,25 @@ final class Updates {
             } catch(Exception ignored) { }
             finally {tmp.delete();}
             final boolean complete=ok;
+            boolean staged=false;
+            if(ok && !closed && content.compatible(apk) && prefs.getLong("failed",0)!=r.code) {
+                if(apk.renameTo(content.archive)) {
+                    prefs.edit().putString("content",r.json).commit();
+                    staged=true;
+                }
+            } else if(ok) prefs.edit().putLong("native",r.code).apply();
+            final boolean applied=staged;
             activity.runOnUiThread(() -> {
                 if(closed)return;
                 downloading=false;hideProgress();
-                if(!interactive || !inFront || activity.isFinishing())return;
+                boolean notify=interactive && inFront && !activity.isFinishing();
                 interactive=false;
+                if(applied){
+                    ready=true;render();
+                    if(notify)message("内容已准备好","关掉家长中心，回到小镇就会自动更新。");
+                    return;
+                }
+                if(!notify){render();return;}
                 if(!complete){
                     available=null;prefs.edit().remove("manifest").remove("checked").apply();render();
                     message("更新未完成","下载中断或安装包未通过校验。当前版本仍可使用，请稍后重新检查。");

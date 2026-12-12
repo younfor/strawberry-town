@@ -5,14 +5,26 @@ cd "$(dirname "$0")"
 bt="$ANDROID_HOME/build-tools/35.0.0"
 sdk="$ANDROID_HOME/platforms/android-36/android.jar"
 keys="${STRAWBERRY_KEY_DIR:-$PWD/android/private}"
-node build.cjs
 mkdir -p dist
 tmp=$(mktemp -d "$PWD/dist/build.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/assets" "$tmp/classes" "$tmp/dex"
-cp game.html "$tmp/assets/index.html"
+node build.cjs "$tmp/assets"
 "$bt/aapt2" compile --dir android/res -o "$tmp/compiled.zip"
-"$bt/aapt2" link -o "$tmp/unsigned.apk" -I "$sdk" --manifest android/AndroidManifest.xml -A "$tmp/assets" "$tmp/compiled.zip"
+manifest=android/AndroidManifest.xml
+if [[ ${1:-} == --preview ]]; then
+  # Preview artifacts use a separate ID, storage and throwaway signing key.
+  [[ -z ${STRAWBERRY_KEY_DIR:-} ]] || { echo "No production key in CI previews"; exit 1; }
+  keys="$tmp/preview-keys"
+  manifest="$tmp/AndroidManifest.xml"
+  sed -e 's/package="cn.strawberrytown.dressparty"/package="cn.strawberrytown.dressparty.preview"/' \
+      -e 's/="\.UpdateFile"/="cn.strawberrytown.dressparty.UpdateFile"/' \
+      -e 's/="\.Game"/="cn.strawberrytown.dressparty.Game"/' \
+      -e 's/dressparty.update/dressparty.preview.update/' \
+      -e 's/android:label="儿童中英游戏"/android:label="儿童中英游戏·预览"/' \
+      -e '/<uses-permission/d' android/AndroidManifest.xml > "$manifest"
+fi
+"$bt/aapt2" link -o "$tmp/unsigned.apk" -I "$sdk" --manifest "$manifest" -A "$tmp/assets" "$tmp/compiled.zip"
 javac -encoding UTF-8 --release 8 -classpath "$sdk" -d "$tmp/classes" android/src/*.java
 "$bt/d8" --min-api 26 --lib "$sdk" --output "$tmp/dex" "$tmp/classes/cn/strawberrytown/dressparty/"*.class
 (cd "$tmp/dex" && zip -q ../unsigned.apk classes.dex)

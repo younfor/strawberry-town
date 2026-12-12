@@ -62,4 +62,10 @@ async def main():
         batches.append(job([k],isinstance(v,list),'-10%'))
     await asyncio.gather(*batches)
     print('missing',[k for k in voices if not (D/(k+'.mp3')).exists()])
-asyncio.run(main())
+async def incremental():
+    keys=[k for k in voices if not (D/(k+'.mp3')).exists()]
+    await asyncio.gather(*(job([k],isinstance(voices[k],list),'-12%') for k in keys))
+    missing=[k for k in voices if not (D/(k+'.mp3')).exists()]
+    print('missing',missing)
+    if missing:raise SystemExit(1)
+asyncio.run(incremental() if '--missing' in sys.argv else main())
