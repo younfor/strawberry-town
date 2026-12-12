@@ -4,13 +4,19 @@ const b=await chromium.launch({channel:'chrome',headless:true})
 const shots='test-results'
 fs.mkdirSync(shots,{recursive:true})
 let errors=[]
-async function run(m){
- const p=await b.newPage({viewport:m?{width:390,height:844}:{width:1200,height:800},isMobile:m,hasTouch:m})
+async function run(m,honor=false){
+ const p=await b.newPage({viewport:honor?{width:1264,height:2736}:m?{width:390,height:844}:{width:1200,height:800},isMobile:m,hasTouch:m})
  p.setDefaultTimeout(4500)
  p.on('pageerror',e=>{console.log(e);errors.push(e.message)})
  await p.goto('file://'+process.cwd()+'/game.html')
+ if(honor)await p.evaluate(()=>screenInsets(128,0,0,0))
  const wait=t=>p.waitForTimeout(t),val=s=>p.evaluate(s=>eval(s),s),loc=a=>p.locator('[data-act="'+a+'"]').last(),click=async a=>{let l=loc(a);await l[m?'tap':'click']()}
- const snap=async n=>{if(m)return;await wait(440);await p.screenshot({path:shots+'/'+n+'.jpg',quality:88})}
+ const snap=async n=>{
+  if(m&&!honor)return
+  await wait(440)
+  if(honor)await checkPortrait(p,n)
+  await p.screenshot({path:shots+'/'+(honor?'1264x2736-':'')+n+'.jpg',quality:88})
+ }
  console.log(await val('[chars.length,words.length,abc.length,Object.keys(recordings).length,new Set(chars.map(c=>c[0])).size,Object.keys(voices).filter(k=>!recordings[k]),groups.length]'))
  await snap('home');await click('enter:4');await click('close');await click('enter:0');await click('wear:2');await click('tab:1');await click('wear:3');await click('tab:2');await click('wear:0')
  await snap('dress');await click('photo');await snap('photo');await click('gate:0')
@@ -48,13 +54,41 @@ async function run(m){
  await snap('scoops');await click('iceNext');await click('sauce:1');await click('iceNext');await click('sugar');await click('icefruit:14');await snap('ice');await click('iceNext')
  await snap('party');await click('blow');await click('saveParty');await snap('final');await click('album');await click('home');await click('parent')
  await p.fill('#entry','来米来月');await click('import');await snap('parent');await click('saveSel')
- await p.reload();assert.equal(await val('JSON.stringify([P.open,P.finished,P.pics.length,P.focus])'),'[4,true,2,[1,0,3]]')
+ await p.reload();if(honor)await p.evaluate(()=>screenInsets(128,0,0,0));assert.equal(await val('JSON.stringify([P.open,P.finished,P.pics.length,P.focus])'),'[4,true,2,[1,0,3]]')
  await click('learn');await click('mode:w');await snap('englishCards');await click('listen:1')
  await wait(500);assert(await val('!player.paused && player.currentTime>0'))
  await click('mode:z');await click('practice:z');await click('home')
  await click('rice');await click('riceQuiz')
- console.log('Done',m)
+ console.log('Done',p.viewportSize())
+ await p.close()
 }
-await run(false);await run(true);assert.equal(errors.length,0)
+// Exercise the real controls at the target pixel size, including the inset used by the test AVD.
+async function checkPortrait(p,name){
+ const issues=await p.evaluate(()=>{
+  const errors=[],box=s=>document.querySelector(s)?.getBoundingClientRect()
+  const frame=box('#app'),board=box('.board')
+  if(Math.abs(frame.height-innerHeight)>1||Math.abs(frame.width-innerWidth)>1)errors.push('edge gap')
+  if(Math.abs(board.top-128)>1)errors.push('camera inset')
+  const scope=big.firstChild?big:stage
+  for(const el of scope.querySelectorAll('button,input,select,a:not([hidden])')){
+   if(el.closest('#bank,#selected,.albumGrid'))continue // These lists scroll.
+   const r=el.getBoundingClientRect()
+   if(r.left<-1||r.right>innerWidth+1||r.top<board.top-1||r.bottom>board.bottom+1)
+    errors.push('outside: '+(el.dataset.act||el.id))
+   if(!el.disabled&&!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))
+    errors.push('covered: '+(el.dataset.act||el.id))
+  }
+  if(!big.firstChild){
+   for(const [a,b] of [['.model','#closet'],['#stock','#receipt'],['.counter','#tray'],['.cakeDrop','#garnish'],
+                        ['.holder','#icePanel'],['h1','.iceFruit'],['.magicArt','#riceTxt']]){
+    if(box(a)&&box(b)&&box(a).bottom>box(b).top)errors.push(a+' overlaps '+b)
+   }
+   if(box('h1')&&box('h1').right>box('.tools').left)errors.push('header collision')
+  }
+  return errors
+ })
+ assert.deepStrictEqual(issues,[],name+': '+issues.join(', '))
+}
+await run(false);await run(true);await run(true,true);assert.equal(errors.length,0)
 await b.close()
 })().catch(e=>{console.log(e);process.exit(1)})

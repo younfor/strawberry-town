@@ -11,6 +11,7 @@ function iceShop(){
  iceDraw()
 }
 function iceDraw(){
+ $('iceArt').dataset.balls=ice.balls.length
  put($('iceArt'),sundae(ice))
  let title=['选个小容器','挖三球冰淇淋','淋一层甜酱','撒糖，加水果'][step]
  let choices=[

@@ -30,6 +30,8 @@ node build.cjs
 
 应用使用系统 WebView 加载同一份网页。包名为 `cn.strawberrytown.dressparty`，最低 Android 8.0，建议使用更新的系统 WebView。已在 Android 14 模拟器上测试。
 
+从 1.1.2 起，竖屏按实际可用高度排版，背景延伸至屏幕边缘，游戏控件避开前置摄像头。验收时采用国行荣耀 400 Pro 的 1264 × 2736 分辨率，在 Android 模拟器中以 460 dpi 及顶部 128 像素的模拟摄像头区域检查布局。这里的屏幕密度和摄像头区域是测试设置，MagicOS 的安装与权限界面仍需真机验证。
+
 在 macOS 或 Linux 上准备 Node.js、JDK 17 或 18、Bash、zip、OpenSSL 和 Android SDK。设置 `ANDROID_HOME`，安装 SDK Platform 36 和 Build Tools 35.0.0。
 
 ```sh
@@ -57,7 +59,7 @@ bash package.sh
 
 先执行 `npm ci` 安装开发依赖，再按需要执行以下命令。
 
-- `npm test` 使用本机 Google Chrome 与 Playwright 测试桌面和触屏尺寸的五关流程、语音播放、家长选字和存档。测试截图写到 `test-results/`。
+- `npm test` 使用本机 Google Chrome 与 Playwright，在 1200 × 800、390 × 844 和 1264 × 2736 三种尺寸下测试五关流程、语音播放、家长选字和存档。最后一组还会检查摄像头区域、画面边缘、按钮点击位置以及蛋筒和衣橱等物品是否被面板遮挡。该组截图保存在 `test-results/1264x2736-*.jpg`。
 - `node bank.cjs` 按 `groups.txt` 重新生成字库。词语默认取首字，前缀减号表示取末字。调整题库顺序时要同步检查音频编号、已有存档和出题逻辑。
 - `node pack.cjs` 从 `art/` 的插画原图生成 WebP 素材。插画使用内置 imagegen 生成，提示词在 `prompts.json`。
 - 如需重新合成语音，在独立 Python 3.12 环境中执行 `python -m pip install -r requirements.txt`、`node edge.cjs` 和 `python edge.py`。这一步会联网向微软语音服务发送待朗读的文本，并更新 `edge/` 中的音频。游戏运行和常规构建均不需要这一步。中文使用晓晓，英语使用 Jenny。更新后请抽听多音字和单个英文字母。
@@ -66,7 +68,7 @@ bash package.sh
 
 ## 维护者发布新版
 
-1. 同步修改 `android/AndroidManifest.xml` 的 versionName、`package.json` 和锁文件的版本号，递增 versionCode。测试后将源码提交并推送到 main。
+1. 同步修改 `android/AndroidManifest.xml` 的 versionName、`package.json` 和锁文件的版本号，递增 versionCode。运行 `npm test`，用同分辨率的 Android 模拟器复测 APK 后将源码提交并推送到 main。
 2. 用环境变量 `STRAWBERRY_KEY_DIR` 指定原签名目录。执行 `bash publish.sh` 可以只在本机打包并验证。签名文件和密码始终留在本机。
 3. 确认要公开发行时执行 `bash publish.sh --publish`。脚本核对签名证书、版本和远端提交，再推送独立的 downloads 分支和版本标签。该分支只放已签名 APK、ZIP 与更新元数据。
 4. GitHub Actions 会检查标签、提交、散列值、签名和 ZIP 内容，再创建正式 Release。确认下载链接可用后即可通知用户。日常推送 main 不会触发发布。

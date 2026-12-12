@@ -21,6 +21,9 @@ p{font-size:26px;line-height:1.55}
 #overlay:empty{display:none}
 #overlay{background:#62314459;backdrop-filter:blur(6px);display:grid;place-items:center;z-index:20}
 #bits,#flash,.glints{pointer-events:none;z-index:50}
+/* Falling confetti must never extend the scroll range of the game. */
+#bits{overflow:hidden}
+#app,#stage,#bits{overflow:clip}
 #bits i{position:absolute;top:-20px;width:18px;height:24px;border-radius:5px;animation:fall 2s ease-in both}
 #flash{opacity:0;background:white}
 #note{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);font-size:26px;padding:16px 36px;color:white;background:#824749ed;box-shadow:0 6px 24px #64322e50;opacity:0;transition:opacity .2s;z-index:70;pointer-events:none;border-radius:60px;white-space:nowrap}
@@ -232,75 +235,117 @@ input,select{font-size:25px;background:white;border-radius:20px;border:3px solid
 #riceTxt{bottom:30px}.magic .rGrid,.magic .magicArt{top:26px;height:325px;width:325px}
 .doll .face{z-index:1}.doll .hat{z-index:2}.scoop{bottom:38%}.scoop1{bottom:53%}.scoop2{bottom:67%}.drizzle{top:3.8%}.iceFruit{top:-4%}.iceChoices.s3{grid-template-columns:1fr 1fr}.iceChoices.s3 button{height:130px}
 #iceArt{height:610px;bottom:70px}
-.tall header{left:20px;right:20px}
-.tall h1{font-size:28px;padding:16px 22px;letter-spacing:0;left:44%;max-width:408px}
+/* Keep backgrounds edge to edge. The playable board and dialogs respect camera cutouts. */
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)}
+.board{position:absolute;inset:var(--top) 0 var(--bottom)}
+.sky{top:calc(0px - var(--top));bottom:calc(0px - var(--bottom))}
+#overlay{padding:var(--top) 0 var(--bottom)}
+.riceFriend{display:none}
+
+/* Scale positions with the space beyond the compact 720 x 1160 portrait board. */
+.tall header{left:20px;right:20px;top:calc(24px + var(--extra)*.035)}
+.tall h1{font-size:30px;padding:16px 22px;letter-spacing:0;left:44%;max-width:395px}
 .tall .quiz h1{font-size:26px}
-.tall .logo{top:4px;width:461px}
-.tall .homeLeft,.tall .homeRight{top:163px;gap:12px}
+.tall .circle{width:86px;height:86px}
+.tall .tools{gap:16px}
+.tall .hear:after{font-size:19px}
+.tall .cta{min-height:90px}
+.tall .closebtn{width:78px;height:78px;right:-8px}
+.tall .logo{top:calc(4px + var(--extra)*.045);width:calc(461px + var(--extra)*.22)}
+.tall .homeLeft,.tall .homeRight{top:calc(163px + var(--extra)*.16);gap:12px}
 .tall .homeLeft{left:24px}.tall .homeRight{right:24px}
+.tall .home .pill{height:calc(72px + var(--extra)*.045);font-size:28px}
 .tall .sky{background:linear-gradient(#82e3fa,#aff3fe 19%,#caf8d7 45%,#e6f89e 80%,#a9d858)}
-.tall .village{bottom:auto;top:245px;height:624px}
-.tall .town{mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent)}
-.tall .sign{height:68px;font-size:29px;padding:5px 20px;gap:7px}
-.tall .house{width:44%;left:4%}
-.tall .house1,.tall .house3{left:52%}
-.tall .house4{width:50%;left:2%;top:96%;height:46%}
-.tall .magicLink{left:73%;top:975px;font-size:33px;padding:16px 24px;height:96px;gap:8px}
-.tall .magicLink img{height:110px;width:82px}
-.tall .dressing{background-size:auto 70%!important;background-position:43% 0!important;background-color:#ffd4c8}
-.tall .model{top:8%;height:51%;width:100%;left:0}
-.tall #closet{right:24px;top:60%;width:672px;padding:15px 19px}
+.tall .village{bottom:auto;top:calc(245px + var(--extra)*.26);height:calc(624px + var(--extra)*.3)}
+.tall .town{width:109%;left:-4.5%;-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent)}
+.tall .sign,.tall .house4 .sign{height:calc(68px + var(--extra)*.03);font-size:30px;padding:5px 20px;gap:7px}
+.tall .house{width:44%;left:3%}
+.tall .house1,.tall .house3{left:53%}
+.tall .house4,.tall .home .magicLink{top:auto;left:2%;width:46%;height:calc(246px + var(--extra)*.37)}
+.tall .house4{top:99%}
+.tall .cart{height:calc(100% - 56px)}
+.tall .home .magicLink{left:75%;top:calc(863px + var(--extra)*.56);padding:0;border:0;background:none;box-shadow:none;flex-direction:column;gap:0;justify-content:flex-end}
+.tall .ricePair{position:relative;display:block;width:100%;height:calc(100% - 54px);margin-bottom:-18px;filter:drop-shadow(0 8px 3px #89563932)}
+.tall .ricePair img{position:absolute;margin:0;bottom:0}
+.tall .ricePair .riceFriend{display:block;width:69%;height:100%;right:4%;transform:scaleX(-1)}
+.tall .ricePair .riceBowl{width:49%;height:69%;left:8%;bottom:2%}
+.tall .riceLabel{position:relative;font-size:30px;padding:5px 34px;display:flex;align-items:center;justify-content:center;letter-spacing:2px;color:#25685b;border-radius:60px;border:5px solid white;height:calc(68px + var(--extra)*.03);background:linear-gradient(#effff3,#98ebcd);box-shadow:0 0 0 3px #55aa84,0 8px 0 #458960,0 12px 20px #7f34184a}
+
+.tall .dressing{background-size:auto 74%!important;background-position:43% 0!important;background-color:#ffd4c8}
+.tall .model{top:calc(97px + var(--extra)*.05);height:calc(576px + var(--extra)*.49);width:100%;left:0}
+.tall #closet{right:24px;top:auto;bottom:calc(25px + var(--extra)*.055);width:672px;padding:calc(15px + var(--extra)*.035) 19px}
 .tall #closet nav{padding:2px}
-.tall .options{margin:12px 0;gap:12px}
-.tall .options .chip{height:125px}
-.tall .description{height:50px}
-.tall .wardFoot{right:22px;bottom:auto;top:458px;flex-direction:column;gap:24px}
-.tall .wardFoot .cta{min-width:0;padding:12px 21px;font-size:30px}
-.tall #stock{top:138px;width:628px;left:46px;padding:19px}
-.tall .item{height:134px}
-.tall .item img{height:97px}
-.tall #receipt{left:36px;top:715px;width:349px;right:auto;padding:18px 15px}
-.tall #drop.basket{bottom:144px;right:24px}
-.tall #checkout{width:100%;bottom:41px;right:0}
-.tall .counter,.tall .cakeDrop{width:409px;bottom:auto;top:259px;left:155px}
-.tall .chef{top:123px;left:61px;height:233px}
-.tall #tray,.tall #garnish,.tall #icePanel{top:auto;bottom:45px;left:38px;right:38px;width:auto;transform:none}
-.tall #tray{bottom:62px}
-.tall .mixAction{gap:22px;margin-bottom:95px}
-.tall .ingredients,.tall #garnish,.tall #icePanel{padding:22px}
-.tall .cakeDrop{width:431px;top:178px;left:145px}
-.tall .fruits .chip{height:125px}
-.tall #iceArt{top:147px;bottom:auto;height:485px;left:175px}
-.tall .iceChoices button{height:130px}
-.tall .ball img{height:80px}
-.tall .iceChoices{margin:12px 0}
+.tall nav button{min-height:calc(62px + var(--extra)*.06);font-size:30px}
+.tall .options{margin:calc(12px + var(--extra)*.018) 0;gap:calc(12px + var(--extra)*.012)}
+.tall .options .chip{height:calc(122px + var(--extra)*.09)}
+.tall .description{height:calc(50px + var(--extra)*.046);font-size:30px}
+.tall .wardFoot{right:20px;bottom:auto;top:calc(443px + var(--extra)*.55);flex-direction:column;gap:26px}
+.tall .wardFoot .cta{min-width:0;padding:12px 18px;font-size:30px}
+.tall #stock{top:calc(138px + var(--extra)*.08);width:628px;left:46px;padding:19px;row-gap:calc(25px + var(--extra)*.035)}
+.tall .item{height:calc(134px + var(--extra)*.135)}
+.tall .item img{height:calc(97px + var(--extra)*.105);width:155px}
+.tall .item small{font-size:calc(22px + var(--extra)*.014)}
+.tall #receipt{left:33px;top:calc(715px + var(--extra)*.63);width:357px;right:auto;padding:calc(18px + var(--extra)*.04) 14px}
+.tall #receipt span{font-size:23px;white-space:nowrap}
+.tall #receipt img{width:calc(56px + var(--extra)*.04);height:calc(56px + var(--extra)*.04)}
+.tall #drop.basket{bottom:calc(144px + var(--extra)*.13);right:24px}
+.tall #checkout{width:100%;bottom:calc(41px + var(--extra)*.055);right:0}
+.tall #checkout .hint{font-size:29px}
+.tall .counter,.tall .cakeDrop{width:calc(409px + var(--extra)*.36);bottom:auto;top:calc(259px + var(--extra)*.30);left:50%;transform:translateX(-50%)}
+.tall .chef{top:calc(123px + var(--extra)*.1);left:61px;height:calc(233px + var(--extra)*.18)}
+.tall #tray,.tall #garnish,.tall #icePanel{top:auto;bottom:calc(45px + var(--extra)*.07);left:38px;right:38px;width:auto;transform:none}
+.tall #tray{bottom:calc(62px + var(--extra)*.08)}
+.tall .mixAction{gap:calc(22px + var(--extra)*.1);margin-bottom:calc(95px + var(--extra)*.12)}
+.tall .ingredients,.tall #garnish,.tall #icePanel{padding:calc(22px + var(--extra)*.04)}
+.tall .ingredients .chip{height:calc(142px + var(--extra)*.12)}
+.tall .cakeDrop{width:calc(431px + var(--extra)*.4);top:calc(170px + var(--extra)*.22)}
+.tall .flavors button{height:calc(176px + var(--extra)*.24)}
+.tall .flavors img{height:calc(115px + var(--extra)*.2)}
+.tall .fruits .chip{height:calc(125px + var(--extra)*.12)}
+.tall #iceArt{top:calc(147px + var(--extra)*.075);bottom:auto;height:calc(450px + var(--extra)*.44);left:0;width:100%}
+.tall #iceArt .sundae{transform-origin:50% 100%}
+.tall #iceArt[data-balls="0"] .sundae{transform:translateY(-14%) scale(1.46)}
+.tall #iceArt[data-balls="1"] .sundae{transform:translateY(-7%) scale(1.19)}
+.tall #iceArt[data-balls="2"] .sundae{transform:translateY(-3%) scale(1.08)}
+.tall .iceChoices button,.tall .iceChoices.s3 button{height:calc(130px + var(--extra)*.12)}
+.tall .ball img{height:calc(80px + var(--extra)*.105)}
+.tall .iceChoices{margin:calc(12px + var(--extra)*.045) 0}
 .tall .iceChoices.s0,.tall .iceChoices.s2{margin:42px 0}
-.tall .iceChoices.s0 .vessel{height:196px}
-.tall .swatch{width:56px;height:56px}
-.tall #partyShot{inset:20% 1% 14%;display:flex;align-items:center}
+.tall .iceChoices.s0 .vessel{height:calc(196px + var(--extra)*.22)}
+.tall .swatch{width:calc(56px + var(--extra)*.055);height:calc(56px + var(--extra)*.055)}
+.tall #partyShot{top:48%;height:calc(766px + var(--extra)*.30);left:1%;right:1%;bottom:auto;transform:translateY(-50%)}
 .tall #partyShot .partyPic{height:100%;width:100%;aspect-ratio:auto}
 .tall #partyShot .guest{height:72%;top:0;left:2%}
 .tall #partyShot .partyRabbit{height:47%;top:17%;right:0}
 .tall #partyShot .partyCake{bottom:1%;left:16%;width:46%}
 .tall #partyShot .partyIce{bottom:1%;left:60%;height:46%}
-.tall .blow{top:35%;width:27%;left:28%}
-.tall .albumGrid{grid-template-columns:1fr 1fr;inset:145px 22px 38px}
-.tall .questions,.tall .magic,.tall .studyPanel{inset:154px 25px 60px}
-.tall .questions{gap:64px}
+.tall .bottom{bottom:calc(36px + var(--extra)*.14)}
+.tall .blow{top:43%;width:27%;left:28%;height:32%}
+.tall .albumGrid{grid-template-columns:1fr 1fr;inset:145px 22px 38px;align-content:start}
+.tall .shot{height:calc(258px + var(--extra)*.22)}
+
+.tall .questions,.tall .magic,.tall .studyPanel{inset:calc(154px + var(--extra)*.065) 25px calc(60px + var(--extra)*.05)}
+.tall .questions{gap:calc(64px + var(--extra)*.16)}
 .tall .answers{gap:14px}
-.tall .answer{width:186px;height:186px}
+.tall .answer{width:188px;height:calc(186px + var(--extra)*.125);font-size:calc(100px + var(--extra)*.05)}
 .tall .prompt{font-size:39px}
-.tall .prompt small{font-size:25px}
-.tall .magic .rGrid{top:56px;left:50%;transform:translateX(-50%);height:370px;width:370px}
-.tall .magic .magicArt{top:445px;left:50%;transform:translateX(-50%);width:275px;height:233px}
+.tall .prompt small{font-size:27px}
+.tall .qStars svg{width:calc(57px + var(--extra)*.05);height:calc(57px + var(--extra)*.05)}
+.tall .picPrompt{height:calc(119px + var(--extra)*.2);width:calc(163px + var(--extra)*.18);font-size:calc(98px + var(--extra)*.14);line-height:1.15}
+.tall .magic .rGrid{top:calc(56px + var(--extra)*.07);left:50%;transform:translateX(-50%);height:calc(370px + var(--extra)*.31);width:calc(370px + var(--extra)*.31)}
+.tall .magic .magicArt{top:calc(445px + var(--extra)*.45);left:50%;transform:translateX(-50%);width:calc(275px + var(--extra)*.31);height:calc(233px + var(--extra)*.22)}
 .tall .magic .bowl,.tall .magic .runner{width:63%;left:18%}
-.tall .studyPanel{padding:30px 24px;gap:28px}
+.tall #riceTxt{bottom:calc(30px + var(--extra)*.11)}
+.tall #riceTxt h2{font-size:calc(38px + var(--extra)*.04)}
+.tall #riceTxt p{font-size:30px}
+.tall .studyPanel{padding:30px 24px;gap:calc(27px + var(--extra)*.036)}
 .tall .studyCards{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr)}
-.tall .learnCard{height:183px}
-.tall .learnCard b{font-size:75px}.tall .learnCard small{font-size:26px}
-.tall .parents{width:660px;gap:20px}
-.tall #selected{height:125px}.tall #bank{height:312px}
-.tall #bank button{height:64px;width:64px}
+.tall .learnCard{height:auto}
+.tall .learnCard b{font-size:calc(75px + var(--extra)*.05)}.tall .learnCard small{font-size:28px}
+.tall .learnCard.w img,.tall .learnCard.w span{height:calc(85px + var(--extra)*.156);width:150px;font-size:calc(66px + var(--extra)*.12)}
+.tall .parents{width:660px;gap:calc(20px + var(--extra)*.022)}
+.tall #selected{height:calc(125px + var(--extra)*.13)}.tall #bank{height:calc(312px + var(--extra)*.43)}
+.tall #bank button{height:calc(64px + var(--extra)*.035);width:64px;font-size:35px}
 .tall .parents input{width:370px}
 .tall .parents .cta{font-size:28px;padding:10px 19px}
 .tall .parents .tiny{padding:10px 16px}
@@ -308,9 +353,10 @@ input,select{font-size:25px;background:white;border-radius:20px;border:3px solid
 .tall .reward .cta{font-size:28px;padding:12px 20px}
 .tall .photoPage{padding:38px 24px}
 .tall .popup{max-width:93%;min-width:550px}
+.tall .photoPage .print:not(.family){height:calc(405px + var(--extra)*.57)}
 .tall .print.large{width:575px}
+.tall .photoPage .print.large:not(.family){height:calc(560px + var(--extra)*.5)}
 .tall #note{max-width:96%;white-space:normal}
-
 
 .parent-title{display:flex;align-items:center;justify-content:center;gap:24px}
 #androidUpdates{font-size:22px;color:#1e7068;background:#d4f5ed;border:3px solid white;padding:10px 18px;border-radius:38px;text-decoration:none;box-shadow:0 3px #96cabb}

@@ -4,12 +4,30 @@ const seq=n=>Array.from({length:n},(_,i)=>i), range=(a,b)=>seq(b-a).map(i=>i+a)
 function shuffle(list){let a=[...list]; for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const choose=a=>a[Math.floor(Math.random()*a.length)]
 let scale,portrait
+// The game uses design units. Only the artwork extends under a camera cutout.
+let cutout=[0,0,0,0]
+function screenInsets(...physicalPixels){
+ cutout=physicalPixels.map(n=>n/devicePixelRatio)
+ fit()
+}
 function fit(){
- let w=innerWidth,h=innerHeight
- portrait=w/h<.94
- let width=portrait?720:1200,height=portrait?1160:800
- scale=Math.min(w/width,h/height)
+ const w=innerWidth,h=innerHeight
+ if(!w||!h)return
+ const style=getComputedStyle(document.documentElement)
+ const [top,right,bottom,left]=['top','right','bottom','left'].map((side,i)=>
+  Math.max(cutout[i],parseFloat(style.getPropertyValue('--safe-'+side))||0))
+ const available=w-left-right,usable=h-top-bottom
+ portrait=available/usable<.94
+ const width=portrait?720:1200,minHeight=portrait?1160:800
+ scale=Math.min(available/width,usable/minHeight)
+ const height=portrait?Math.max(minHeight,usable/scale):minHeight
+ const extra=height-minHeight
  root.classList.toggle('tall',portrait)
+ root.style.setProperty('--extra',Math.min(480,extra)+'px')
+ root.style.setProperty('--top',top/scale+'px')
+ root.style.setProperty('--bottom',bottom/scale+'px')
+ root.style.height=(height+(top+bottom)/scale)+'px'
+ root.style.left=(w+left-right)/2+'px'
  root.style.transform=`translate(-50%,-50%) scale(${scale})`
 }
 addEventListener('resize',fit);fit()
@@ -78,7 +96,7 @@ function later(fn,ms){const r=serial;setTimeout(()=>{if(r===serial)fn()},ms)}
 function page(name,bg,html,title='',speech=''){
  serial++;stop();spoken=speech;big.replaceChildren();scene=name;$('note').className=''
  stage.className=name;stage.style.backgroundImage=bg?'url('+images[bg]+')':'none'
- put(stage,(title?`<header>${circle('home','home','回到小镇')}<h1>${title}</h1><div class="tools">${circle('hear','sound','听一听','hear')}${audioBtn()}</div></header>`:'')+html)
+ put(stage,'<div class="board">'+(title?`<header>${circle('home','home','回到小镇')}<h1>${title}</h1><div class="tools">${circle('hear','sound','听一听','hear')}${audioBtn()}</div></header>`:'')+html+'</div>')
  if(speech)speak(speech)
 }
 function audioBtn(){return circle('sound',P.sound?'sound':'mute',P.sound?'关闭声音':'打开声音','toggle')}
@@ -90,7 +108,7 @@ function home(){
  <div class="logo">${im('logo','','美女换装游戏')}</div>
  <div class="homeLeft">${btn('parent',ic('parent')+'家长','pill','家长模式')}${btn('album',ic('camera')+'相册','pill')}</div>
  <div class="homeRight">${btn('learn',ic('book')+'学习屋','pill')}${audioBtn()}</div>
- ${btn('rice',im('r3')+'来和米','magicLink pill')}
+ ${btn('rice','<span class="ricePair">'+im('r1','riceFriend')+im('r3','riceBowl')+'</span><span class="riceLabel">来和米</span>','magicLink pill')}
  <div class="glints">${seq(10).map((i)=>`<i style="left:${[7,49,38,87,91,5,25,72,56,12][i]}%;top:${[43,35,57,22,88,73,9,65,73,26][i]}%;animation-delay:${i*.39}s"></i>`).join('')}</div>`)
  spoken=P.finished?'done':['hello','shop','cook','cake','cone'][P.open]
 }
