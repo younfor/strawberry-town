@@ -115,7 +115,9 @@ jobs:
           hash=$(sha256sum "$apk" | cut -d' ' -f1)
           jq -n --arg versionName "${GITHUB_REF_NAME#v}" --argjson versionCode "$VERSION_CODE" \
             --arg source "$GITHUB_SHA" --argjson size "$size" --arg sha256 "$hash" \
-            '{versionName,versionCode,source,size,sha256}' > signed/update.json
+            '{versionName:$versionName,versionCode:$versionCode,source:$source,size:$size,sha256:$sha256}' > signed/update.json
+          jq -e --arg tag "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" --argjson code "$VERSION_CODE" \
+            '("v"+.versionName)==$tag and .versionCode==$code and .source==$commit and (.size>0) and (.sha256|test("^[a-f0-9]{64}$"))' signed/update.json
           (cd signed && zip -Xq StrawberryTown-Android.zip StrawberryTown.apk)
           unzip -p signed/StrawberryTown-Android.zip StrawberryTown.apk | cmp - "$apk"
           cat signed/update.json
