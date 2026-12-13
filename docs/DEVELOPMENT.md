@@ -91,11 +91,17 @@ bash package.sh
 
 ## GitHub 自动打包
 
-推送 main、提交 PR 或手动触发 Build and test 时，GitHub Actions 自动构建独立包名的预览 APK、离线网页和手册，运行浏览器测试。预览包临时签名、独立存档，无联网和安装权限，不用于覆盖正式版。正式签名仅由维护者在本地持有。
+日常推送 main、提交 PR 或手动运行 [Build and test](https://github.com/younfor/strawberry-town/actions/workflows/build.yml) 会运行浏览器测试，生成独立包名的预览 APK、离线网页和手册。预览包使用临时签名，不访问正式凭据，也不能覆盖手机上的正式版。
 
-## 维护者发布新版
+### 发布正式版
 
-1. 同步修改 `android/AndroidManifest.xml` 的 versionName、`package.json` 和锁文件的版本号，递增 versionCode。运行 `npm test`，用同分辨率的 Android 模拟器复测 APK 后将源码提交并推送到 main。
-2. 用环境变量 `STRAWBERRY_KEY_DIR` 指定原签名目录。执行 `bash publish.sh` 可以只在本机打包并验证。签名文件和密码始终留在本机。
-3. 确认要公开发行时执行 `bash publish.sh --publish`。脚本核对签名证书、版本和远端提交，再推送独立的 downloads 分支和版本标签。该分支只放已签名 APK、ZIP 与更新元数据。
-4. GitHub Actions 会检查标签、提交、散列值、签名和 ZIP 内容，再创建正式 Release。确认下载链接可用后即可通知用户。日常推送 main 不会触发发布。
+1. 更新 `package.json`、`package-lock.json` 和 `android/AndroidManifest.xml` 的三段式版本号，并增加 Android versionCode。合入 main。
+2. 在该提交上运行 `bash publish.sh` 检查版本，再运行 `bash publish.sh --publish`。也可以直接推送指向同一提交的 `v主版本.次版本.修订号` 标签。脚本只检查版本和推送标签，本机不需要 Android SDK 或签名文件。
+3. [Signed Android release](https://github.com/younfor/strawberry-town/actions/workflows/publish.yml) 校验 main 提交和版本，跑完整游戏测试并编译正式包。只有全部通过才会启用独立的签名任务。签名任务从构建产物取 APK，不检出项目源码，不安装 npm 依赖。它核对包名、版本和签名证书，输出 APK、ZIP 和 `update.json`。
+4. 发布任务先建草稿并回下载验证，随后公开为最新版，同步 `downloads` 备用分支。只有该任务可以写入仓库。发布后核对 [更新清单](https://github.com/younfor/strawberry-town/releases/latest/download/update.json) 与 [APK](https://github.com/younfor/strawberry-town/releases/latest/download/StrawberryTown.apk) 的 SHA-256、版本及文件大小。
+
+### 维护签名
+
+- 使用 GitHub 环境 `android-release`，仅允许版本标签，不允许普通分支。环境机密 `ANDROID_STORE_B64` 保存独立密码保护的 PKCS#12 副本的 Base64，`ANDROID_STORE_PASSWORD` 保存对应密码。签名别名为 `strawberry`。保管好离线原件和备份。不要把这些内容提交到 Git 或放进构建产物。
+- 签名凭据缺失和证书不符都会令任务失败，不会回退到调试签名。排查权限和环境设置后，可以重跑失败的任务。已公开的版本不要移动标签或替换签名。
+- 本地 `bash package.sh --unsigned` 仅用于检查未签名的正式包。`bash package.sh --preview` 用于独立试装。Android 只自动加载经校验且与当前原生程序兼容的内容。

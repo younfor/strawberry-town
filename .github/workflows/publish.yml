@@ -1,43 +1,181 @@
-name: Publish verified Android package
+name: Signed Android release
 on:
   push:
     tags: ['v[0-9]*']
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: android-production
+  cancel-in-progress: false
+
 jobs:
-  publish:
+  tests:
+    if: github.repository == 'younfor/strawberry-town'
+    uses: ./.github/workflows/build.yml
+  assemble:
     if: github.repository == 'younfor/strawberry-town'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
+    outputs:
+      code: ${{ steps.check.outputs.code }}
     steps:
-      - name: Fetch locally signed build and verify release metadata
-        shell: bash
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Check the tag, main commit and previous version
+        id: check
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main refs/heads/downloads:refs/remotes/origin/downloads
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          code=$(git show origin/downloads:update.json | node .github/release-check.cjs "$GITHUB_REF_NAME")
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile the production app without signing credentials
+        run: |
+          set -euo pipefail
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | sort -V | tail -1)
+            "$sdkmanager" 'platforms;android-36' 'build-tools;35.0.0' >/dev/null
+          fi
+          npm ci
+          bash package.sh --unsigned
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-android
+          path: dist/StrawberryTown-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  sign:
+    needs: [tests, assemble]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: android-release
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-android
+          path: incoming
+      - name: Check the production ID and version before signing
+        env:
+          VERSION_CODE: ${{ needs.assemble.outputs.code }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          git clone --depth=1 --single-branch --branch downloads "https://github.com/$GITHUB_REPOSITORY.git" payload
-          cd payload
-          jq -e --arg tag "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" \
-            '("v"+.versionName)==$tag and .source==$commit and (.sha256|test("^[a-f0-9]{64}$"))' update.json
-          printf '%s  StrawberryTown.apk\n' "$(jq -r .sha256 update.json)" | sha256sum -c -
-          cert=39a2abada29e0c266faa5bf36f44eb548f86b23a140055b5e4af6adbb5abc94c
-          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$apksigner" verify --print-certs-pem StrawberryTown.apk > certificate.txt
-          openssl x509 -in certificate.txt -outform DER -out certificate.der
-          printf '%s  certificate.der\n' "$cert" | sha256sum -c -
-          unzip -p StrawberryTown-Android.zip StrawberryTown.apk | cmp - StrawberryTown.apk
-      - name: Publish stable APK and ZIP links
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$bt/apksigner" ]]; then
+            bt=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
+          fi
+          echo "BT=$bt" >> "$GITHUB_ENV"
+          "$bt/aapt2" dump badging incoming/StrawberryTown-unsigned.apk > package.txt
+          grep -F "package: name='cn.strawberrytown.dressparty' versionCode='$VERSION_CODE' versionName='${GITHUB_REF_NAME#v}'" package.txt
+          if grep -q 'application-debuggable' package.txt; then exit 1; fi
+          "$bt/zipalign" -c 4 incoming/StrawberryTown-unsigned.apk
+      # No checkout of project sources, npm installs, or project scripts in this job.
+      - name: Sign using the production environment
+        env:
+          STORE_B64: ${{ secrets.ANDROID_STORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          : "${STORE_B64:?Android keystore missing}" "${STORE_PASSWORD:?Android signing password missing}"
+          private=$(mktemp -d "$RUNNER_TEMP/android-key.XXXXXXXX")
+          trap 'rm -rf "$private"' EXIT
+          printf '%s' "$STORE_B64" | base64 --decode >"$private/release.p12"
+          printf '%s\n' "$STORE_PASSWORD" >"$private/pass"
+          unset STORE_B64 STORE_PASSWORD
+          mkdir signed
+          "$BT/apksigner" sign --ks "$private/release.p12" --ks-key-alias strawberry \
+            --ks-pass "file:$private/pass" --v4-signing-enabled false \
+            --out signed/StrawberryTown.apk incoming/StrawberryTown-unsigned.apk
+      - name: Pin the original certificate and assemble the update feed
+        env:
+          VERSION_CODE: ${{ needs.assemble.outputs.code }}
+        run: |
+          set -euo pipefail
+          apk=signed/StrawberryTown.apk
+          "$BT/apksigner" verify --print-certs-pem "$apk" > cert.pem
+          test "$(grep -c -- '-----BEGIN CERTIFICATE-----' cert.pem)" = 1
+          openssl x509 -in cert.pem -outform DER -out certificate.der
+          echo '39a2abada29e0c266faa5bf36f44eb548f86b23a140055b5e4af6adbb5abc94c  certificate.der' | sha256sum -c -
+          size=$(stat -c %s "$apk")
+          (( size > 0 && size <= 104857600 ))
+          hash=$(sha256sum "$apk" | cut -d' ' -f1)
+          jq -n --arg versionName "${GITHUB_REF_NAME#v}" --argjson versionCode "$VERSION_CODE" \
+            --arg source "$GITHUB_SHA" --argjson size "$size" --arg sha256 "$hash" \
+            '{versionName,versionCode,source,size,sha256}' > signed/update.json
+          (cd signed && zip -Xq StrawberryTown-Android.zip StrawberryTown.apk)
+          unzip -p signed/StrawberryTown-Android.zip StrawberryTown.apk | cmp - "$apk"
+          cat signed/update.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verified-android
+          path: |
+            signed/StrawberryTown.apk
+            signed/StrawberryTown-Android.zip
+            signed/update.json
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: downloads
+          path: fallback
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: verified-android
+          path: payload
+      - name: Publish the verified APK, ZIP and update manifest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          tag=$GITHUB_REF_NAME
           cd payload
-          echo '安卓用户请下载 StrawberryTown.apk，直接覆盖安装。请保留旧版和本机存档。若下载时文件名多出后缀，可改用 StrawberryTown-Android.zip。' > notes
-          echo >> notes
-          echo '连接不计流量的 Wi-Fi 后，兼容的关卡、语音和题库可自动更新，回到小镇生效。安卓程序升级仍需家长确认。' >> notes
-          echo >> notes
-          echo '游戏可离线使用。源码公开，严格禁止商用。使用范围见仓库中的 LICENSE。' >> notes
-          echo >> notes
-          printf 'SHA-256  %s\n' "$(jq -r .sha256 update.json)" >> notes
-          gh release create "$GITHUB_REF_NAME" StrawberryTown.apk StrawberryTown-Android.zip update.json \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "儿童中英游戏 $GITHUB_REF_NAME" --notes-file notes
+          jq -e --arg tag "$tag" --arg sha "$GITHUB_SHA" \
+            '("v"+.versionName)==$tag and .source==$sha and (.sha256|test("^[a-f0-9]{64}$"))' update.json
+          printf '%s  StrawberryTown.apk\n' "$(jq -r .sha256 update.json)" | sha256sum -c -
+          unzip -p StrawberryTown-Android.zip StrawberryTown.apk | cmp - StrawberryTown.apk
+          test "$(jq .versionCode update.json)" -gt "$(jq .versionCode ../fallback/update.json)"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          files=(StrawberryTown.apk StrawberryTown-Android.zip update.json)
+          if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            printf '%s\n\n%s\n\n%s\n' \
+              '安卓请直接覆盖安装 StrawberryTown.apk，保留进度。文件名异常时可下载 ZIP 解压。' \
+              '兼容的内容在不计流量的 Wi-Fi 下自动更新，回到小镇生效。安卓程序升级仍需家长确认。源码公开，严禁商用。' \
+              "SHA-256  $(jq -r .sha256 update.json)" > ../notes
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --draft \
+              --title "儿童中英游戏 $tag" --notes-file ../notes "${files[@]}"
+          fi
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -D ../remote
+          for f in "${files[@]}"; do cmp "$f" "../remote/$f"; done
+          if [[ $(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft -q .isDraft) == true ]]; then
+            gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false --latest
+          fi
+          cp "${files[@]}" ../fallback/
+          cd ../fallback
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "${files[@]}"
+          git commit -m "Signed build $tag"
+          git push origin HEAD:refs/heads/downloads

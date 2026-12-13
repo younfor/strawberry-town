@@ -4,6 +4,10 @@ cd "$(dirname "$0")"
 : "${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}"
 bt="$ANDROID_HOME/build-tools/35.0.0"
 sdk="$ANDROID_HOME/platforms/android-36/android.jar"
+case "${1:-}" in
+  ""|--preview|--unsigned) ;;
+  *) echo "Usage: bash package.sh [--preview|--unsigned]" >&2; exit 2 ;;
+esac
 keys="${STRAWBERRY_KEY_DIR:-$PWD/android/private}"
 mkdir -p dist
 tmp=$(mktemp -d "$PWD/dist/build.XXXXXX")
@@ -29,6 +33,10 @@ javac -encoding UTF-8 --release 8 -classpath "$sdk" -d "$tmp/classes" android/sr
 "$bt/d8" --min-api 26 --lib "$sdk" --output "$tmp/dex" "$tmp/classes/cn/strawberrytown/dressparty/"*.class
 (cd "$tmp/dex" && zip -q ../unsigned.apk classes.dex)
 "$bt/zipalign" -f 4 "$tmp/unsigned.apk" "$tmp/aligned.apk"
+if [[ ${1:-} == --unsigned ]]; then
+  mv "$tmp/aligned.apk" dist/StrawberryTown-unsigned.apk
+  exit 0
+fi
 if [[ ! -f "$keys/release.jks" && ! -f "$keys/pass" && -z "${STRAWBERRY_KEY_DIR:-}" ]]; then
   (
     umask 077

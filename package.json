@@ -9,7 +9,7 @@
     "three": "0.180.0"
   },
   "name": "strawberry-town",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "scripts": {
     "build": "node build.cjs",
     "guide": "node src/guide.cjs",
